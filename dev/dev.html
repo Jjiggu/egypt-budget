@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>화면 개발</title>
+<link rel="stylesheet" href="../css/base.css"></head>
+<body><main id="view"></main>
+<!-- dev.html?view=plan&css=plan&today=2030-01-05[&empty=1][&date=…] : js/views/<view>.js 하나를 가짜 저장소로 띄웁니다. -->
+<script type="module">
+import { createDevStore } from './dev-store.js';
+const query = Object.fromEntries(new URLSearchParams(location.search));
+for (const name of (query.css || query.view).split(',')) document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `../css/${name}.css` }));
+const store = createDevStore({ empty: query.empty === '1' });
+window.store = store;
+const view = await import(`../js/views/${query.view}.js`);
+const ctx = { store, today: () => query.today || '2030-01-05', nav: (path, params) => { window.lastNav = [path, params]; console.log('nav', path, params); } };
+const mounted = view.mount(document.querySelector('#view'), ctx, query);
+store.subscribe((state) => mounted.update(state));
+</script></body></html>
