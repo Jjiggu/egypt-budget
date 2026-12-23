@@ -29,6 +29,20 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .eyebrow { color: var(--muted); }
 .eyebrow i { margin: 0 6px; color: var(--gold); font-style: normal; }
 .offline { margin-left: auto; color: var(--muted); font-size: 11px; }
+.account { display: grid; grid-template-columns: 1fr minmax(300px, 1.1fr); align-items: center; gap: 14px 22px; margin-top: 12px; padding: 13px 16px; border: 1px solid var(--line); border-radius: 4px; background: var(--card); }
+.account-status { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.account-mark { display: grid; place-items: center; flex: none; width: 29px; height: 29px; border-radius: 50%; background: #e9e1d0; color: var(--teal); font-size: 15px; }
+.account-status strong { display: block; font-size: 12px; }
+.account-status p { margin: 2px 0 0; color: var(--muted); font-size: 10px; }
+.login-form { display: grid; grid-template-columns: 1fr; gap: 5px; }
+.login-form label { color: var(--muted); font-size: 10px; }
+.login-controls { display: flex; gap: 7px; }
+.login-controls input { flex: 1; width: 0; min-width: 0; height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 3px; background: white; color: var(--ink); font: inherit; font-size: 12px; }
+.login-controls button, .account-session button { min-height: 36px; padding: 0 12px; border: 0; border-radius: 3px; background: var(--teal); color: white; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.account-session { display: flex; justify-content: flex-end; align-items: center; gap: 12px; color: var(--muted); font-size: 11px; }
+.account-session button { min-height: 30px; background: transparent; border: 1px solid var(--line); color: var(--teal); }
+.account [hidden] { display: none !important; }
+input:disabled, select:disabled, button:disabled { cursor: not-allowed; opacity: .55; }
 .hero { min-height: 246px; position: relative; overflow: hidden; display: flex; align-items: center; padding: 32px 42px; margin-top: 22px; border-radius: 5px; background: var(--teal); color: #fffdf6; }
 .hero-copy { position: relative; z-index: 1; }
 .kicker { margin-bottom: 11px; color: #e9ca86; }
@@ -102,6 +116,8 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 18px
   .masthead { height: 57px; gap: 10px; }
   .offline { max-width: 115px; text-align: right; font-size: 10px; }
   .hero { min-height: 220px; padding: 25px 22px; margin-top: 14px; }
+  .account { grid-template-columns: 1fr; gap: 11px; padding: 12px; }
+  .account-session { justify-content: space-between; }
   .sun-mark { right: -15px; transform: scale(.76); transform-origin: right bottom; opacity: .65; }
   .intro { max-width: 245px; font-size: 12px; }
   .overview { grid-template-columns: 1fr 1fr; gap: 8px; }
