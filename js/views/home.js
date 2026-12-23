@@ -5,6 +5,7 @@ import { itemsOn } from '../logic/plan.js';
 import { byCategory, summarize } from '../logic/money.js';
 import { row } from './more.js';
 import { budgetBar, plannedLine } from './money.js';
+import { fileChips } from './file-viewer.js';
 
 const SCENE = new URL('../../icons/nile.svg', import.meta.url).href;
 const WEATHER = 'egypt-trip-v2:weather';
@@ -76,7 +77,8 @@ export function mount(root, ctx) {
       el('div', { className: 'home-focus-actions' },
         (item.lat !== null || item.place || item.to) && externalLink(mapsUrl({ ...item, place: item.place || item.to }), '지도에서 보기', { className: 'btn btn-ghost btn-small' }),
         item.link && externalLink(item.link, '예약 확인', { className: 'btn btn-ghost btn-small' }),
-        (item.status === '미예약' || item.status === '확인 필요') && badge(item.status, STATUS_TONE[item.status])));
+        (item.status === '미예약' || item.status === '확인 필요') && badge(item.status, STATUS_TONE[item.status])),
+      fileChips(ctx, item));
   }
 
   function during(today, dates) {
@@ -136,7 +138,7 @@ export function mount(root, ctx) {
   function bookings(today) {
     const items = upcomingBookings(state.plans, today);
     if (!items.length) return null;
-    return section('항공과 숙소', null, el('ul', { className: `home-bookings${items.length === 1 ? ' home-bookings-one' : ''}` }, items.map((item) => {
+    return section('항공과 숙소', state.plans.some(({ files }) => files?.length) && textButton('서류 보기', () => ctx.nav('files')), el('ul', { className: `home-bookings${items.length === 1 ? ' home-bookings-one' : ''}` }, items.map((item) => {
       const flight = item.category === '항공';
       const detail = flight ? [item.vehicle, item.endTime && `${item.endTime} 도착`] : [`${daysBetween(item.date, item.endDate || addDays(item.date, 1))}박`, item.city || item.place];
       return el('li', {}, el('button', { type: 'button', className: 'card home-booking', dataset: { key: `book-${item.id}` }, onclick: () => ctx.nav('plan', { date: item.date }) },

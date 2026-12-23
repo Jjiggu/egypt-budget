@@ -2,22 +2,24 @@
 import { button, el, emptyState, icon, toast } from './ui.js';
 import { authReturn, parseRoute, routeHash } from './logic/sync.js';
 import { createStore } from './store.js';
+import { warmViewer } from './views/file-viewer.js';
 // 화면을 모두 처음에 불러옵니다. 온라인에서 앱을 열기만 해도 오프라인용 캐시에 전체 화면이 들어가고, 쓰는 도중 다른 버전이 섞이지 않습니다.
 import * as home from './views/home.js';
 import * as plan from './views/plan.js';
 import * as money from './views/money.js';
 import * as places from './views/places.js';
 import * as more from './views/more.js';
+import * as files from './views/files.js';
 import * as checks from './views/checks.js';
 import * as guide from './views/guide.js';
 import * as settings from './views/settings.js';
 import * as login from './views/login.js';
 
-const VIEWS = { home, plan, money, places, more, checks, guide, settings, login };
+const VIEWS = { home, plan, money, places, more, files, checks, guide, settings, login };
 
 const TABS = [['home', '홈', 'home'], ['plan', '일정', 'calendar'], ['money', '가계부', 'wallet'], ['places', '장소', 'compass'], ['more', '더보기', 'more']];
-const TITLES = { home: '홈', plan: '일정', money: '가계부', places: '장소', more: '더보기', checks: '준비물', guide: '여행 정보', settings: '설정', login: '로그인' };
-const UNDER_MORE = ['checks', 'guide', 'settings', 'login'];
+const TITLES = { home: '홈', plan: '일정', money: '가계부', places: '장소', more: '더보기', files: '예약 서류', checks: '준비물', guide: '여행 정보', settings: '설정', login: '로그인' };
+const UNDER_MORE = ['files', 'checks', 'guide', 'settings', 'login'];
 
 const root = document.querySelector('#view');
 const tabbar = document.querySelector('#tabbar');
@@ -117,3 +119,11 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
   addEventListener('load', () => store.ready().then(() => setTimeout(() => navigator.serviceWorker.controller?.postMessage('ready'), 1000)));
 }
+
+// 붙인 PDF 가 있으면 뷰어도 미리 받아 두어 오프라인에서 열리게 합니다(앱을 여는 일이 끝난 뒤 한 번).
+let warmed = false;
+store.subscribe(({ plans }) => {
+  if (warmed || !navigator.onLine || !plans.some(({ files }) => files?.some(({ type }) => type === 'application/pdf'))) return;
+  warmed = true;
+  setTimeout(() => warmViewer().catch(() => { warmed = false; }), 4000);
+});

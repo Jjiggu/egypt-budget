@@ -122,14 +122,16 @@ const labelOf = (doc, { name, id }) => {
 };
 
 // 화면에 보여 줄 상태. failed: [{ name, id }] 서버가 받지 않은 것.
-export function describeSync(doc, { online = true, busy = false, expired = false, failed = [], unread = false } = {}) {
+export function describeSync(doc, { online = true, busy = false, expired = false, failed = [], unread = false, uploads = 0, refused = 0 } = {}) {
   const pending = pendingCount(doc);
-  const make = (state, message) => ({ state, pending, message });
+  const make = (state, message) => ({ state, pending: pending + uploads, message });
   if (expired) return make('auth', pending ? `로그인이 풀렸어요. 다시 로그인하면 ${pending}건을 올려요.` : '로그인이 풀렸어요. 기록은 이 기기에 있어요.');
   if (busy) return make('syncing', '동기화하는 중');
   if (failed.length) return make('error', `서버에 올리지 못한 기록이 있어요: ${labelOf(doc, failed[0])}${failed.length > 1 ? ` 외 ${failed.length - 1}건` : ''}. 이 기기에는 저장돼 있어요.`);
   if (!online) return make('offline', pending ? `오프라인이에요. ${pending}건은 연결되면 올려요.` : '오프라인이에요. 저장된 내용을 보고 있어요.');
   if (pending) return make('pending', `${pending}건은 기기에만 있어요. 곧 다시 올려요.`);
+  if (refused) return make('error', `첨부 파일 ${refused}개를 서버에 올리지 못했어요. 이 기기에서는 열 수 있어요.`);
+  if (uploads) return make('pending', `첨부 파일 ${uploads}개는 아직 이 기기에만 있어요.`);
   if (unread) return make('error', '서버에서 새 내용을 불러오지 못했어요. 저장된 내용을 보여 드려요.');
   return make('saved', '모두 저장됨');
 }
@@ -190,12 +192,12 @@ export const TABLES = {
     toRow: (item) => ({
       id: item.id, starts_on: item.date, ends_on: item.endDate, start_time: item.time, end_time: item.endTime, category: item.category, title: item.title,
       place: item.place, city: item.city, lat: item.lat, lng: item.lng, place_id: item.placeId, booking_status: item.status, currency: item.currency, amount: item.amount,
-      note: item.note, link: item.link, from_place: item.from, to_place: item.to, vehicle: item.vehicle, created_at: time(item.createdAt),
+      note: item.note, link: item.link, from_place: item.from, to_place: item.to, vehicle: item.vehicle, files: item.files || [], created_at: time(item.createdAt),
     }),
     fromRow: (row) => ({
       id: row.id, date: row.starts_on, endDate: row.ends_on, time: row.start_time, endTime: row.end_time, category: row.category, title: row.title,
       place: row.place, city: row.city, lat: number(row.lat), lng: number(row.lng), placeId: row.place_id, status: row.booking_status, currency: row.currency, amount: number(row.amount),
-      note: row.note, link: row.link, from: row.from_place, to: row.to_place, vehicle: row.vehicle, createdAt: created(row),
+      note: row.note, link: row.link, from: row.from_place, to: row.to_place, vehicle: row.vehicle, files: row.files, createdAt: created(row),
     }),
   },
   expenses: {
@@ -270,7 +272,7 @@ export function applyBackup(doc, data) {
 }
 
 // ── 주소(#) ──
-export const ROUTES = ['home', 'plan', 'money', 'places', 'more', 'checks', 'guide', 'settings', 'login'];
+export const ROUTES = ['home', 'plan', 'money', 'places', 'more', 'files', 'checks', 'guide', 'settings', 'login'];
 export function parseRoute(hash) {
   const [path, query = ''] = hash.replace(/^#\/?/, '').split('?');
   return ROUTES.includes(path) ? { path, params: Object.fromEntries(new URLSearchParams(query)) } : { path: 'home', params: {} };

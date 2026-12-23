@@ -261,6 +261,6 @@ export function planFromForm(values, cityNames = []) {
 }
 
 // 화면을 다시 그려야 하는지. 동기화 상태만 바뀌면 그대로 둡니다.
-export const needsRedraw = (before, after) => ['trip', 'plans', 'expenses', 'today'].some((key) => before[key] !== after[key]);
+export const needsRedraw = (before, after) => ['trip', 'plans', 'expenses', 'files', 'today'].some((key) => before[key] !== after[key]);
 
 export const nightsOf = (item) => (item.endDate ? daysBetween(item.date, item.endDate) : 1);
