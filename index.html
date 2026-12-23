@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#142b35">
+  <meta name="description" content="이집트 여행 예산과 지출을 휴대폰에 저장해 관리합니다.">
+  <meta name="robots" content="noindex, nofollow">
+  <title>이집트 여행 경비</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="masthead">
+      <span class="wordmark" aria-hidden="true">J<span>.</span></span>
+      <span class="eyebrow">TRAVEL NOTES <i>·</i> EGYPT</span>
+      <span class="offline" id="save-state" role="status">이 기기에 저장됩니다</span>
+    </header>
+
+    <section class="hero" aria-labelledby="title">
+      <div class="hero-copy">
+        <p class="kicker">CAIRO · LUXOR · ASWAN</p>
+        <h1 id="title">이집트<br><em>여행 경비</em></h1>
+        <p class="intro">오늘 쓴 돈을 바로 기록하고, 남은 여행 예산을 확인하세요.</p>
+      </div>
+      <div class="sun-mark" aria-hidden="true"><span></span><i></i></div>
+      <div class="hero-foot"><span>TRIP WALLET</span><span>01 / EGP</span></div>
+    </section>
+
+    <section class="overview" aria-label="예산 요약">
+      <div class="summary summary-main">
+        <div class="summary-label">남은 예산 <span>REMAINING</span></div>
+        <strong id="remaining">예산을 입력하세요</strong>
+        <div class="progress" aria-label="예산 사용량"><span id="progress"></span></div>
+        <p id="progress-label">예산을 설정하면 사용 비율을 볼 수 있어요.</p>
+      </div>
+      <div class="summary">
+        <div class="summary-label">총 예산 <span>BUDGET</span></div>
+        <strong id="budget-total">₩ 0</strong>
+      </div>
+      <div class="summary">
+        <div class="summary-label">사용 금액 <span>SPENT</span></div>
+        <strong id="spent-total">₩ 0</strong>
+        <small id="spent-egp">E£ 0</small>
+      </div>
+    </section>
+
+    <section class="settings" aria-labelledby="settings-title">
+      <div class="section-title">
+        <span class="index">01</span>
+        <div><h2 id="settings-title">여행 기준</h2><p>원화 예산과 예상 환율을 정해요.</p></div>
+      </div>
+      <div class="setting-fields">
+        <label>총 여행 예산 <span>KRW</span>
+          <div class="input-wrap"><b>₩</b><input id="budget" inputmode="numeric" type="number" min="0" step="10000" placeholder="예: 3000000"></div>
+        </label>
+        <label>예상 환율 <span>EGP → KRW</span>
+          <div class="input-wrap"><b>1 E£ =</b><input id="rate" inputmode="decimal" type="number" min="0.01" step="0.01" aria-label="이집트 파운드 1파운드당 원화 환율"><b>원</b></div>
+        </label>
+      </div>
+      <p class="fineprint">초기값은 2026.12.22 참고 환율(1 E£ = ₩24.8)입니다. 실제 환전·카드 수수료에 맞춰 바꾸세요. 지출마다 입력 당시 환율을 저장합니다.</p>
+    </section>
+
+    <section class="entry" aria-labelledby="entry-title">
+      <div class="section-title">
+        <span class="index">02</span>
+        <div><h2 id="entry-title">지출 기록</h2><p>현지 통화나 원화로 간단히 추가하세요.</p></div>
+      </div>
+      <form id="expense-form">
+        <div class="form-row form-row-top">
+          <label>날짜<input id="date" name="date" type="date" required></label>
+          <label>분류<select id="category" name="category">
+            <option>식비</option><option>교통</option><option>숙소</option><option>입장료</option><option>쇼핑</option><option>기타</option>
+          </select></label>
+        </div>
+        <label class="memo-label">내용 <span>선택</span><input id="memo" name="memo" type="text" maxlength="80" placeholder="예: 룩소르 왕복 택시"></label>
+        <div class="form-row form-row-bottom">
+          <label>결제 통화<select id="currency" name="currency"><option value="EGP">EGP · 이집트 파운드</option><option value="KRW">KRW · 원화</option></select></label>
+          <label>금액<div class="amount-field"><input id="amount" name="amount" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0" required><span id="currency-mark">E£</span></div></label>
+          <button class="add-button" type="submit"><span>＋</span> 기록하기</button>
+        </div>
+        <p class="form-message" id="form-message" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <section class="ledger" aria-labelledby="ledger-title">
+      <div class="ledger-head">
+        <div class="section-title">
+          <span class="index">03</span>
+          <div><h2 id="ledger-title">여행 장부</h2><p id="entry-count">기록이 아직 없어요.</p></div>
+        </div>
+        <button class="export-button" id="export" type="button">CSV 저장 ↓</button>
+      </div>
+      <ul class="expense-list" id="expense-list" aria-live="polite"></ul>
+    </section>
+
+    <footer><span>EGYPT TRIP WALLET</span><span>기록은 현재 브라우저에만 저장됩니다.</span></footer>
+  </main>
+  <script src="./app.js"></script>
+</body>
+</html>
