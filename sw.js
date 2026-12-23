@@ -1,7 +1,7 @@
-const CACHE = 'egypt-wallet-v2';
+const CACHE = 'egypt-wallet-v3';
 const BASE = self.registration.scope;
 const INDEX = new URL('./index.html', BASE).href;
-const FILES = ['', 'index.html', 'styles.css', 'config.js', 'app.js'].map((file) => new URL(file, BASE).href);
+const FILES = ['', 'index.html', 'styles.css', 'plan.css', 'config.js', 'app.js', 'plan.js', 'plan-logic.js'].map((file) => new URL(file, BASE).href);
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)));

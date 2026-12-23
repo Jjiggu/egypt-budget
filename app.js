@@ -1,3 +1,5 @@
+import { mountPlan } from './plan.js';
+
 const STORAGE_KEY = 'egypt-trip-wallet-v1';
 const USER_KEY = `${STORAGE_KEY}:user:`;
 const LAST_USER_KEY = `${STORAGE_KEY}:last-user`;
@@ -7,7 +9,7 @@ const categories = ['식비', '교통', '숙소', '입장료', '쇼핑', '기타
 const numberFormat = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 });
 const wonFormat = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 });
 const today = () => new Date().toLocaleDateString('sv-SE');
-const initialState = () => ({ budget: 0, rate: 24.8, expenses: [], deletedIds: [], settingsPending: false });
+const initialState = () => ({ budget: 0, rate: 24.8, expenses: [], plans: [], deletedIds: [], settingsPending: false });
 const $ = (selector) => document.querySelector(selector);
 const budgetInput = $('#budget');
 const rateInput = $('#rate');
@@ -38,6 +40,7 @@ function readState(key) {
     })) : [];
     return {
       budget, rate, expenses,
+      plans: Array.isArray(saved.plans) ? saved.plans.filter((item) => item && typeof item === 'object') : [],
       deletedIds: Array.isArray(saved.deletedIds) ? saved.deletedIds.filter((id) => typeof id === 'string') : [],
       settingsPending: saved.settingsPending === true || (!Object.hasOwn(saved, 'settingsPending') && (budget > 0 || rate !== 24.8)),
     };
@@ -54,6 +57,8 @@ let syncBusy = false;
 let syncAgain = false;
 let sdkLoading = false;
 let loadingUserId = null;
+let planError = '';
+let planChanges = 0;
 
 function setStatus(message, accountMessage = message) {
   $('#save-state').textContent = message;
@@ -150,7 +155,60 @@ function render() {
   renderSummary();
   renderExpenses();
   updateAuthUI();
+  planView.update({ items: state.plans, expenses: state.expenses, rate: state.rate, today: today(), locked: !currentUser, loadError: planError });
 }
+
+function mapPlan(row) {
+  return {
+    id: row.id, date: row.starts_on, endDate: row.ends_on, time: row.start_time,
+    category: row.category, title: row.title, place: row.place, status: row.booking_status,
+    currency: row.currency, amount: row.amount == null ? null : Number(row.amount),
+    note: row.note, link: row.link, createdAt: Date.parse(row.created_at) || 0,
+  };
+}
+
+function databasePlan(item, userId) {
+  return {
+    id: item.id, user_id: userId, starts_on: item.date, ends_on: item.endDate, start_time: item.time,
+    category: item.category, title: item.title, place: item.place, booking_status: item.status,
+    currency: item.currency, amount: item.amount, note: item.note, link: item.link,
+    created_at: new Date(item.createdAt).toISOString(),
+  };
+}
+
+// ponytail: 일정 쓰기는 온라인에서만 합니다. 오프라인 등록이 필요해지면 지출처럼 대기열(synced)을 붙입니다.
+async function writePlan(query, nextPlans) {
+  if (!client || !currentUser || !navigator.onLine) throw new Error('일정은 인터넷에 연결된 상태에서 저장할 수 있어요.');
+  const userId = currentUser.id;
+  const { error } = await query(client.from('trip_wallet_plans'), userId);
+  if (error) throw new Error('DB 연결을 확인하고 다시 시도해 주세요.');
+  if (currentUser?.id !== userId) return;
+  planChanges += 1;
+  state.plans = nextPlans(state.plans);
+  save();
+}
+
+const expenseCategory = { 항공: '교통', 이동: '교통', 숙소: '숙소', 관광: '입장료', 투어: '입장료', 식사: '식비' };
+
+function fillExpenseForm(item) {
+  $('#date').value = item.date;
+  $('#category').value = expenseCategory[item.category] || '기타';
+  $('#memo').value = item.title;
+  currencyInput.value = item.currency;
+  currencyInput.dispatchEvent(new Event('change'));
+  amountInput.value = item.amount || '';
+  form.scrollIntoView({ block: 'center' });
+  amountInput.focus({ preventScroll: true });
+}
+
+const planView = mountPlan($('#plan'), {
+  items: [], expenses: [], rate: state.rate, today: today(), locked: true,
+  onSave: (item) => writePlan((table, userId) => table.upsert(databasePlan(item, userId), { onConflict: 'id' }),
+    (plans) => [...plans.filter(({ id }) => id !== item.id), item]),
+  onDelete: (item) => writePlan((table, userId) => table.delete().eq('id', item.id).eq('user_id', userId),
+    (plans) => plans.filter(({ id }) => id !== item.id)),
+  onRecordExpense: fillExpenseForm,
+});
 
 function mapExpense(row) {
   return {
@@ -177,12 +235,19 @@ async function syncFromDatabase() {
   }
   setStatus('DB 동기화 중', '계정의 예산과 지출을 불러오고 있어요.');
   const userId = currentUser.id;
-  const [settingsResult, expensesResult] = await Promise.all([
+  const changesBefore = planChanges;
+  const [settingsResult, expensesResult, plansResult] = await Promise.all([
     client.from('trip_wallet_settings').select('budget_krw, egp_to_krw').eq('user_id', userId).maybeSingle(),
     client.from('trip_wallet_expenses').select('id, spent_on, category, note, currency, amount, exchange_rate, won, created_at').eq('user_id', userId).order('spent_on', { ascending: false }).order('created_at', { ascending: false }),
+    client.from('trip_wallet_plans').select('id, starts_on, ends_on, start_time, category, title, place, booking_status, currency, amount, note, link, created_at').eq('user_id', userId),
   ]);
   if (currentUser?.id !== userId) return;
+  // 일정을 못 불러와도 예산·지출 동기화는 계속합니다. 불러오는 동안 저장한 일정은 옛 목록으로 덮지 않습니다.
+  planError = plansResult.error ? '일정을 새로 불러오지 못했어요. 기기에 남은 일정을 보여 드려요.' : '';
+  if (!plansResult.error && changesBefore === planChanges) state.plans = plansResult.data.map(mapPlan);
   if (settingsResult.error || expensesResult.error) {
+    save();
+    render();
     setStatus('기기 저장 · DB 동기화 대기', 'DB를 불러오지 못했어요. 연결 상태를 확인한 뒤 다시 열어 주세요.');
     return;
   }
@@ -255,6 +320,7 @@ async function activateUser(authUser) {
   if (!authUser) {
     currentUser = null;
     loadingUserId = null;
+    planError = '';
     activeStorageKey = null;
     state = initialState();
     setStatus('로그인 필요', client ? '로그인하면 예산과 지출이 계정에 저장됩니다.' : '인터넷 연결을 확인하고 페이지를 새로 열어 주세요.');
@@ -376,6 +442,7 @@ rateInput.addEventListener('change', () => {
 currencyInput.addEventListener('change', () => {
   $('#currency-mark').textContent = currencyInput.value === 'EGP' ? 'E£' : '₩';
   amountInput.step = currencyInput.value === 'EGP' ? '0.01' : '1';
+  amountInput.min = amountInput.step; // min 이 0.01 로 남으면 step 1 과 어긋나 원화 정수가 모두 막힙니다.
 });
 
 form.addEventListener('submit', (event) => {
@@ -410,6 +477,7 @@ form.addEventListener('submit', (event) => {
   $('#date').value = today();
   $('#currency-mark').textContent = 'E£';
   amountInput.step = '0.01';
+  amountInput.min = '0.01';
   $('#form-message').textContent = '';
   render();
   void syncPending();
