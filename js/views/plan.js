@@ -4,6 +4,7 @@ import { PLAN_ICON, STATUS_TONE, badge, button, chips, el, emptyState, externalL
 import * as logic from '../logic/plan.js';
 import { createMap } from '../map.js';
 import { openPlanForm } from './plan-form.js';
+import { fileChips, fileSection } from './file-viewer.js';
 
 const EXPENSE_CATEGORY = { 항공: '교통', 이동: '교통', 숙소: '숙소', 관광: '입장료', 투어: '입장료', 식사: '식비', 기타: '기타' };
 const LODGING_STAGE = { start: '체크인', middle: '숙박 중', end: '체크아웃' };
@@ -139,6 +140,7 @@ export function mount(root, ctx, params = {}) {
       place && !move && stage !== 'middle' && el('p', { className: 'plan-place', textContent: place }),
       !later && (item.amount !== null || item.link) && el('div', { className: 'plan-card-foot' }, cost(item), item.link && externalLink(item.link, '예약 보기', { className: 'plan-link' })),
       !later && item.note && el('p', { className: 'plan-note', textContent: item.note }),
+      fileChips(ctx, item),
       reorder && el('div', { className: 'plan-order' }, el('span', { textContent: '시각 미정' }),
         ...[[-1, '위로'], [1, '아래로']].map(([step, text]) => iconButton('down', `${item.title} ${text}`, { className: `icon-btn${step < 0 ? ' plan-up' : ''}`, disabled: reorder.index + step < 0 || reorder.index + step >= reorder.count, dataset: { key: `order${step}-${item.id}` }, onclick: () => reorderItem(item.id, step) }))));
   }
@@ -254,6 +256,7 @@ export function mount(root, ctx, params = {}) {
           externalLink(mapsUrl(target), '지도 열기', { className: 'btn btn-ghost btn-small' }),
           item.link && externalLink(item.link, '예약 보기', { className: 'btn btn-ghost btn-small' }),
           item.placeId && button('장소 정보', { kind: 'ghost', className: 'btn btn-ghost btn-small', onclick: () => { sheet.close(); ctx.nav('places', { id: item.placeId }); } })),
+        fileSection(ctx, item),
         el('section', { className: 'plan-linked' }, el('h4', {}, '이 일정에 쓴 돈', linked.length > 0 && el('strong', { className: 'num', textContent: formatWon(logic.spentOn(linked).won) })),
           linked.length ? el('ul', {}, linked.map((entry) => el('li', {}, el('button', { type: 'button', onclick: () => expense({ item: entry }) }, el('span', { textContent: `${shortDate(entry.date)} ${entry.note || entry.category}` }), el('span', { className: 'num', textContent: formatMoney(entry.amount, entry.currency) }))))) : el('p', { className: 'muted', textContent: '아직 기록한 지출이 없어요' })),
         button('일정 삭제', { kind: 'danger', iconName: 'trash', className: 'btn btn-danger btn-small', onclick: () => { sheet.close(); ctx.store.remove('plans', id); toast('일정을 삭제했어요', { action: '되돌리기', onaction: () => ctx.store.put('plans', item) }); } }),

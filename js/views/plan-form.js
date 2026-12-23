@@ -255,7 +255,7 @@ export function openPlanForm(ctx, { item, defaults = {}, onsaved, locate = false
     guessArrival();
     const { input: next, errors } = planFromForm(read(), cities);
     if (Object.keys(errors).length) { showErrors(errors); return; }
-    const result = ctx.store.put('plans', { ...next, id: item?.id || newId(), createdAt: item?.createdAt ?? Date.now() });
+    const result = ctx.store.put('plans', { ...next, files: ctx.store.get().plans.find(({ id }) => id === item?.id)?.files, id: item?.id || newId(), createdAt: item?.createdAt ?? Date.now() });
     if (!result.ok) { showErrors(result.errors); return; }
     saved = true;
     sheet.close();
