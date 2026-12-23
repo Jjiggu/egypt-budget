@@ -1,0 +1,6 @@
+.settings .page-head { margin-left: -12px; }
+.settings-wide { grid-column: 1 / -1; margin-top: -8px; }
+.settings form .btn { width: 100%; }
+.settings-sync { font-weight: 700; } .settings-bad { color: var(--bad); }
+.settings-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.settings-import { font-size: 18px; font-weight: 700; }
