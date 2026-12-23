@@ -14,8 +14,22 @@
     <header class="masthead">
       <span class="wordmark" aria-hidden="true">J<span>.</span></span>
       <span class="eyebrow">TRAVEL NOTES <i>·</i> EGYPT</span>
-      <span class="offline" id="save-state" role="status">이 기기에 저장됩니다</span>
+      <span class="offline" id="save-state" role="status">DB 연결 확인 중</span>
     </header>
+
+    <section class="account" aria-label="계정 및 동기화">
+      <div class="account-status">
+        <span class="account-mark" aria-hidden="true">↗</span>
+        <div><strong id="auth-state">계정 확인 중</strong><p id="auth-message" role="status">기록은 로그인한 계정에 저장됩니다.</p></div>
+      </div>
+      <form id="login-form" class="login-form">
+        <label for="login-email">이메일로 로그인</label>
+        <div class="login-controls"><input id="login-email" type="email" autocomplete="email" placeholder="이메일 주소" required><button type="submit">로그인 링크 보내기</button></div>
+      </form>
+      <div id="account-session" class="account-session" hidden>
+        <span id="account-email"></span><button id="sign-out" type="button">로그아웃</button>
+      </div>
+    </section>
 
     <section class="hero" aria-labelledby="title">
       <div class="hero-copy">
@@ -96,6 +110,7 @@
 
     <footer><span>EGYPT TRIP WALLET</span><span>기록은 현재 브라우저에만 저장됩니다.</span></footer>
   </main>
+  <script src="./config.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>
