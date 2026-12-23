@@ -1,5 +1,7 @@
 // 앱 전체가 쓰는 데이터 모양과 검증. 순수 함수만 둡니다(시각·DB·DOM 은 읽지 않음).
 // supabase/v2.sql 의 check 제약과 같은 기준을 유지합니다.
+import { FILE_LIMIT, FILE_TYPES } from './logic/files.js';
+
 export const PLAN_CATEGORIES = ['항공', '이동', '숙소', '관광', '투어', '식사', '기타'];
 export const PLAN_STATUSES = ['예약됨', '미예약', '확인 필요', '예약 불필요'];
 export const EXPENSE_CATEGORIES = ['식비', '교통', '숙소', '입장료', '쇼핑', '기타'];
@@ -41,6 +43,12 @@ function checkLengths(item, keys, errors) {
 }
 
 // 모든 normalize 함수는 { item, errors } 를 돌려줍니다. errors 가 비어 있으면 item 을 그대로 저장합니다.
+// 붙인 파일의 이름표. 내용은 따로 있습니다(js/files.js). 형식이 틀린 것은 뺍니다.
+const FILE_ID = /^[\w-]{8,64}$/;
+const normalizeFiles = (files) => (Array.isArray(files) ? files : [])
+  .filter((file) => file && FILE_ID.test(file.id) && Object.hasOwn(FILE_TYPES, file.type) && Number.isSafeInteger(file.size) && file.size > 0)
+  .slice(0, FILE_LIMIT.count).map(({ id, name, type, size }) => ({ id, name: text(name).slice(0, 120) || '이름 없는 파일', type, size }));
+
 export function normalizePlan(input) {
   const errors = {};
   const hasPoint = !blank(input.lat) && !blank(input.lng);
@@ -66,6 +74,7 @@ export function normalizePlan(input) {
     from: text(input.from),
     to: text(input.to),
     vehicle: text(input.vehicle), // 편명, 열차 번호 등
+    files: normalizeFiles(input.files),
     createdAt: stamp(input.createdAt),
   };
   if (typeof item.id !== 'string' || !item.id) errors.id = '일정 번호가 없습니다.';

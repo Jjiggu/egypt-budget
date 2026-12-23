@@ -4,6 +4,9 @@ import {
   COLLECTIONS, TABLES, applyBackup, describeSync, emptyDoc, markDone, mergeRemote, migrateLegacy, parseDoc, pendingCount, pendingJobs,
   putItem, readRows, removeItem, resultKind, setTripValues, stillPending, tripFromRow, tripToRow,
 } from './logic/sync.js';
+import { fileProblem, sniffType } from './logic/files.js';
+import { fetchFile, forgetFiles, heldBlob, heldFiles, holdFile, syncFiles } from './files.js';
+import { newId } from './ui.js';
 
 const SDK = new URL('../vendor/supabase/supabase.js', import.meta.url).href;
 const DOC = 'egypt-trip-v2:user:';
@@ -15,6 +18,7 @@ const LAST_EMAIL = `${OLD}:last-email`;
 const NO_SPACE = { ok: false, errors: { form: '이 기기에 저장하지 못했어요. 저장 공간을 확인해 주세요.' } };
 const PAGE = 1000;
 const TIMEOUT = 20000;
+const FILE_TIMEOUT = 180000; // 현지의 느린 연결에서 파일 하나를 올리고 받을 시간
 const RETRY = 30000;
 
 const read = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
@@ -23,7 +27,7 @@ const write = (key, value) => { try { localStorage.setItem(key, value); return l
 
 function timedFetch(url, init = {}) {
   const control = new AbortController();
-  const timer = setTimeout(() => control.abort(), TIMEOUT);
+  const timer = setTimeout(() => control.abort(), String(url?.url || url).includes('/storage/v1/') ? FILE_TIMEOUT : TIMEOUT);
   init.signal?.addEventListener('abort', () => control.abort(), { once: true });
   return fetch(url, { ...init, signal: control.signal }).finally(() => clearTimeout(timer));
 }
@@ -47,12 +51,15 @@ export function createStore() {
   let auth = 'checking'; // 'checking' | 'out' | 'in' | 'expired'(기록은 보이지만 다시 로그인해야 올라감)
   let running = false, again = false, againPull = false;
   let failed = [], unread = false, retryTimer = 0;
+  let files = {}; // 붙인 파일의 상태 { id: 'ready' | 'waiting'(아직 안 올림) | 'failed' | 'missing' }
   let state;
   const listeners = new Set();
 
   function emit() {
-    const sync = describeSync(doc, { online: navigator.onLine, busy: running, expired: auth === 'expired', failed, unread });
-    state = { user, auth, sync, trip: doc.trip, plans: doc.plans, expenses: doc.expenses, saved: doc.saved, checks: doc.checks };
+    const attached = doc.plans.flatMap((plan) => plan.files || []).map(({ id }) => files[id]);
+    const uploads = attached.filter((value) => value === 'waiting').length, refused = attached.filter((value) => value === 'failed').length;
+    const sync = describeSync(doc, { online: navigator.onLine, busy: running, expired: auth === 'expired', failed, unread, uploads, refused });
+    state = { user, auth, sync, files, trip: doc.trip, plans: doc.plans, expenses: doc.expenses, saved: doc.saved, checks: doc.checks };
     listeners.forEach((fn) => fn(state));
   }
 
@@ -84,14 +91,37 @@ export function createStore() {
   function open(next) {
     if (user?.id === next.id) { user = next; return; }
     user = next;
-    failed = []; unread = false;
+    failed = []; unread = false; files = {};
     doc = openDoc(next.id);
+    loadHeld(next.id);
     write(LAST_USER, next.id);
     write(LAST_EMAIL, next.email);
   }
 
+  const setFiles = (patch) => { files = { ...files, ...patch }; emit(); };
+  async function loadHeld(uid) {
+    try {
+      const held = await heldFiles(uid);
+      if (user?.id === uid) setFiles(Object.fromEntries(Object.entries(held).map(([id, waiting]) => [id, waiting ? 'waiting' : 'ready'])));
+    } catch (error) { console.error('첨부 파일을 읽지 못함', error); }
+  }
+  // 파일은 크고 느려서 기록 동기화와 따로 돕니다. 한 탭만 하고, 도는 사이 새로 붙인 것은 끝난 뒤 한 번 더 합니다.
+  let moving = false, moveAgain = false;
+  async function moveFiles() {
+    if (moving) { moveAgain = true; return; }
+    if (!user || !doc.plans.some((plan) => plan.files?.length) && !Object.keys(files).length) return;
+    moving = true;
+    const uid = user.id;
+    const work = () => syncFiles(client, uid, doc.plans, setFiles, () => user?.id === uid);
+    let kind = 'retry';
+    try { kind = await (navigator.locks ? navigator.locks.request('egypt-trip-files', work) : work()); } catch (error) { console.error('첨부 파일 동기화 실패', error); }
+    moving = false;
+    if (moveAgain) { moveAgain = false; moveFiles(); return; }
+    if (kind === 'retry' && user?.id === uid) { clearTimeout(retryTimer); retryTimer = setTimeout(() => sync(true), RETRY); }
+  }
+
   function close() {
-    user = null; doc = emptyDoc(); auth = 'out'; failed = []; unread = false;
+    user = null; doc = emptyDoc(); auth = 'out'; failed = []; unread = false; files = {};
     clearTimeout(retryTimer);
     emit();
   }
@@ -221,6 +251,7 @@ export function createStore() {
     if (again) { const next = againPull; again = false; againPull = false; sync(next || kind === 'retry'); return; }
     emit();
     if (kind === 'retry') retryTimer = setTimeout(() => sync(true), RETRY);
+    if (kind === 'ok') moveFiles();
   }
 
   const refresh = () => { if (client) sync(true); else start(); };
@@ -249,6 +280,39 @@ export function createStore() {
       const { item, errors } = NORMALIZERS[name]({ ...input, createdAt: input.createdAt || doc[name].find(({ id }) => id === input.id)?.createdAt || Date.now() });
       return Object.keys(errors).length ? { ok: false, errors } : change((latest) => putItem(latest, name, item), item);
     },
+    // 고른 파일을 일정에 붙입니다. 기기에 먼저 담고 일정에 적으므로 오프라인에서도 됩니다. { added, errors: ['이름: 이유'] }
+    async addFiles(planId, picked) {
+      const uid = user?.id, errors = [];
+      let added = 0;
+      for (const file of picked) {
+        const plan = doc.plans.find(({ id }) => id === planId);
+        if (!plan || user?.id !== uid) break;
+        try {
+          const type = sniffType(new Uint8Array(await file.slice(0, 1024).arrayBuffer()));
+          const problem = fileProblem({ type, size: file.size, count: plan.files?.length || 0 });
+          if (problem) { errors.push(`${file.name}: ${problem}`); continue; }
+          const id = newId();
+          await holdFile(uid, id, file, type, true);
+          const latest = doc.plans.find((item) => item.id === planId);
+          if (!latest || user?.id !== uid) break;
+          files = { ...files, [id]: 'waiting' };
+          const result = this.put('plans', { ...latest, files: [...(latest.files || []), { id, name: file.name, type, size: file.size }] });
+          if (result.ok) added += 1; else errors.push(`${file.name}: ${Object.values(result.errors)[0]}`);
+        } catch (error) { console.error(error); errors.push(`${file.name}: 이 기기에 저장하지 못했어요. 저장 공간을 확인해 주세요.`); }
+      }
+      return { added, errors };
+    },
+    // 붙인 파일의 내용. 기기에 없으면 받아 옵니다. 못 열면 null.
+    async readFile({ id, type }) {
+      const uid = user?.id;
+      const held = await heldBlob(uid, id).catch(() => null);
+      if (held) return held;
+      if (!client || !navigator.onLine) return null;
+      const { kind, blob } = await fetchFile(client, uid, id);
+      if (kind !== 'ok' || user?.id !== uid) return null;
+      await holdFile(uid, id, blob, type, false).then(() => setFiles({ [id]: 'ready' }), () => {});
+      return blob;
+    },
     remove: (name, id) => change((latest) => removeItem(latest, name, id)),
     setTrip(patch) {
       const { item, errors } = normalizeTrip({ ...doc.trip, ...patch, rates: { ...doc.trip.rates, ...patch.rates } });
@@ -269,11 +333,11 @@ export function createStore() {
     verifyLogin: (email, { code, hash }) => client.auth.verifyOtp(hash ? { token_hash: hash, type: 'email' } : { email, token: code, type: 'email' }),
     async signOut() {
       const uid = user.id;
-      const kept = pendingCount(doc) > 0;
+      const kept = pendingCount(doc) > 0 || state.sync.pending > 0;
       drop(LAST_USER); drop(LAST_EMAIL);
       close();
       // 못 올린 변경이 있으면 자료를 남겨 두었다가 같은 계정으로 다시 로그인하면 올립니다.
-      if (!kept) drop(DOC + uid);
+      if (!kept) { drop(DOC + uid); await forgetFiles(uid).catch(() => {}); }
       const result = client ? await client.auth.signOut({ scope: 'local' }).catch((error) => ({ error })) : { error: true };
       if (result.error) drop(sessionKey); // 오프라인이면 SDK 가 로그인 정보를 지우지 못합니다
     },
