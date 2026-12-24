@@ -213,6 +213,22 @@ export function nearestCity(point, places) {
   return near && near.km <= 30 ? near.city : '';
 }
 
+// 앱 목록에 없는 곳은 Photon(OSM 자료)에서 찾습니다. 한글 이름은 들어 있지 않아 한글 검색어는 보내지 않습니다.
+export const hasHangul = (text) => /[ㄱ-ㅎㅏ-ㅣ가-힣]/.test(text);
+export function onlineQuery(text) {
+  const value = String(text ?? '').trim();
+  if (value.length < 3 || hasHangul(value)) return null;
+  return `https://photon.komoot.io/api/?bbox=24.6,21.7,37.1,31.8&limit=5&lang=en&q=${encodeURIComponent(value)}`; // bbox: 이집트
+}
+const OSM_KINDS = { archaeological_site: '유적', ruins: '유적', monument: '유적', museum: '박물관', attraction: '관광지', viewpoint: '전망', place_of_worship: '종교 건축', hotel: '숙소', hostel: '숙소', guest_house: '숙소', restaurant: '식당', cafe: '카페', aerodrome: '공항', station: '역', city: '도시', town: '도시', village: '마을', neighbourhood: '동네' };
+// Photon 응답 → 장소 찾기 결과. 도시는 아는 장소에서 30km 안이면 그 도시, 아니면 Photon 의 도시 이름입니다.
+export function fromPhoton(json, places) {
+  return (json?.features || []).filter(({ properties, geometry }) => properties?.name && geometry?.coordinates?.length === 2).map(({ properties: p, geometry }) => {
+    const [lng, lat] = geometry.coordinates, name = p.name.slice(0, LIMITS.title);
+    return { name, nameEn: name, city: (nearestCity({ lat, lng }, places) || p.city || '').slice(0, LIMITS.city), kind: OSM_KINDS[p.osm_value] || String(p.osm_value || '').replaceAll('_', ' '), lat, lng };
+  });
+}
+
 export const defaultStatus = (category) => (category === '식사' || category === '기타' ? '예약 불필요' : '미예약');
 
 // 도착 날짜. 직접 고른 날(auto 아님)은 지키고, 아니면 시각이 바뀔 때마다 다시 정합니다: 도착이 더 이르면 다음 날, 아니면 빈 값.
