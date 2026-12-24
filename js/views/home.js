@@ -55,7 +55,7 @@ export function mount(root, ctx) {
     const { sync } = state;
     const bad = sync.state === 'error' || sync.state === 'auth';
     const nights = dates.length > 1 ? daysBetween(dates[0], dates.at(-1)) : 0;
-    return el('header', { className: 'home-hero' },
+    return el('header', { className: `home-hero${phase === 'during' ? ' home-hero-during' : ''}` },
       el('div', { className: 'home-hero-text' },
         sync.state !== 'saved' && sync.state !== 'syncing' && el('button', { type: 'button', className: `home-sync${bad ? ' home-sync-bad' : ''}`, dataset: { key: 'sync' }, onclick: () => ctx.nav(sync.state === 'auth' ? 'login' : 'settings') }, icon(bad ? 'info' : 'cloud', 18), el('span', { textContent: sync.message })),
         big && el('p', { className: 'home-day num', textContent: big }),
