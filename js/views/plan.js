@@ -9,7 +9,9 @@ import { fileChips, fileSection } from './file-viewer.js';
 
 const EXPENSE_CATEGORY = { 항공: '교통', 이동: '교통', 숙소: '숙소', 관광: '입장료', 투어: '입장료', 식사: '식비', 기타: '기타' };
 const LODGING_STAGE = { start: '체크인', middle: '숙박 중', end: '체크아웃' };
-let mapSize = 'normal'; // 화면을 오가도 이번에 고른 지도 크기를 지킵니다.
+const MAP_SIZE = 'egypt-trip-v2:map';
+// 화면을 오가도 이번에 고른 지도 크기를 지킵니다. 접어 둔 것은 앱을 다시 열어도 접어 둡니다.
+let mapSize = (() => { try { return localStorage.getItem(MAP_SIZE) === 'folded' ? 'folded' : 'normal'; } catch { return 'normal'; } })();
 
 const clock = () => new Date().toTimeString().slice(0, 5);
 const timeRange = (item) => [item.time, item.endTime].filter(Boolean).join(' – ');
@@ -52,6 +54,7 @@ export function mount(root, ctx, params = {}) {
 
   function setMapSize(next) {
     mapSize = next;
+    try { localStorage.setItem(MAP_SIZE, next === 'folded' ? 'folded' : 'normal'); } catch { /* 기억만 못 할 뿐 */ }
     mapArea.dataset.size = next;
     foldButton.textContent = next === 'folded' ? '지도 보기' : '접기';
     foldButton.setAttribute('aria-expanded', String(next !== 'folded'));
