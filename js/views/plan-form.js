@@ -2,7 +2,7 @@
 import { CURRENCIES, PLAN_CATEGORIES, PLAN_STATUSES, addDays, daysBetween, isDate } from '../model.js';
 import { PLAN_ICON, button, chips, confirmSheet, el, field, formatMoney, icon, newId, openSheet, select, toast } from '../ui.js';
 import { parseAmount } from '../logic/money.js';
-import { arrivalDate, cityCenters, defaultStatus, hasPoint, isMove, itemsOn, nearestCity, openedArrival, parsePoint, planFromForm, priceForPlace, roughCity, searchPlaces, titleKeepsPlace, titleToEdit } from '../logic/plan.js';
+import { arrivalDate, cityCenters, defaultStatus, fromPhoton, hasHangul, hasPoint, isMove, itemsOn, nearestCity, onlineQuery, openedArrival, parsePoint, planFromForm, priceForPlace, roughCity, searchPlaces, titleKeepsPlace, titleToEdit } from '../logic/plan.js';
 import { createMap } from '../map.js';
 
 const KEYS = ['title', 'from', 'to', 'vehicle', 'date', 'time', 'endDate', 'endTime', 'place', 'city', 'currency', 'amount', 'link', 'note'];
@@ -47,19 +47,44 @@ export function openPlanForm(ctx, { item, defaults = {}, onsaved, locate = false
   // ── 장소 찾기 ──
   const results = el('ul', { className: 'plan-results field-wide', hidden: true, attrs: { 'aria-label': '장소 찾기 결과' } });
   const resultCount = el('p', { className: 'plan-sr', attrs: { role: 'status' } });
+  const resultNote = el('p', { className: 'plan-result-note field-wide', hidden: true });
   const findable = () => !isMove(kind.value) && kind.value !== '숙소';
+  const few = (found) => found.length < 3; // 앱 목록이 이보다 적으면 온라인에서 더 찾습니다.
   function showResults(query) {
-    const found = findable() ? searchPlaces(places, query) : [];
-    results.hidden = !found.length;
-    resultCount.textContent = found.length ? `아는 장소 ${found.length}곳을 찾았어요` : '';
-    results.replaceChildren(...found.map((place) => el('li', {}, el('button', { type: 'button', className: 'plan-result', onclick: () => choosePlace(place) },
-      icon('pin', 20), el('span', {}, el('strong', { textContent: place.name }), el('small', { textContent: [place.city, place.kind, place.price && `입장료 ${formatMoney(place.price.amount, place.price.currency)}`].filter(Boolean).join(' · ') }))))));
+    const found = findable() ? searchPlaces(places, query) : [], more = findable() && online.query === query ? online.found : [];
+    results.hidden = !found.length && !more.length;
+    resultCount.textContent = [found.length && `아는 장소 ${found.length}곳`, more.length && `온라인 ${more.length}곳`].filter(Boolean).join(', ') + (results.hidden ? '' : '을 찾았어요');
+    const row = (place, isOnline) => el('li', {}, el('button', { type: 'button', className: 'plan-result', onclick: () => choosePlace(place) },
+      icon('pin', 20), el('span', {}, el('strong', { textContent: place.name }), el('small', {}, isOnline && el('span', { className: 'badge badge-mute plan-result-online', textContent: '온라인' }),
+        [place.city, place.kind, place.price && `입장료 ${formatMoney(place.price.amount, place.price.currency)}`].filter(Boolean).join(' · ')))));
+    results.replaceChildren(...found.map((place) => row(place)), ...more.map((place) => row(place, true)));
+    const hint = findable() && hasHangul(query) && few(found);
+    resultNote.hidden = !more.length && !hint;
+    resultNote.replaceChildren(...(more.length ? [el('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener noreferrer', textContent: '© OpenStreetMap 기여자' }), ' · Photon'] : hint ? ['목록에 없으면 영어로 쳐 보세요'] : []));
   }
+  // 앱 목록이 모자라면 입력이 멈춘 뒤 온라인에서 더 찾습니다. 오프라인이거나 실패하면 앱 목록만 둡니다.
+  let online = { query: '', found: [] }, onlineTimer = 0, onlineRequest = null;
+  function findOnline(query) {
+    clearTimeout(onlineTimer);
+    onlineRequest?.abort();
+    const url = findable() && navigator.onLine && few(searchPlaces(places, query)) && onlineQuery(query);
+    if (!url) return;
+    onlineTimer = setTimeout(async () => {
+      const request = (onlineRequest = new AbortController());
+      try {
+        const response = await fetch(url, { signal: request.signal });
+        if (!response.ok) return;
+        online = { query, found: fromPhoton(await response.json(), places) };
+        if (controls.title.value === query) showResults(query);
+      } catch { /* 오프라인·취소·실패 */ }
+    }, 450);
+  }
+  const lookUp = (query) => { showResults(query); findOnline(query); };
   function choosePlace(place) {
     controls.title.value = place.name;
     controls.place.value = place.nameEn || '';
     controls.city.value = place.city || '';
-    placeId = place.id;
+    placeId = place.id || null;
     checkedTitle = place.name;
     const price = priceForPlace({ amount: controls.amount.value, currency: controls.currency.value }, autoPrice, place);
     controls.amount.value = price.amount;
@@ -67,13 +92,13 @@ export function openPlanForm(ctx, { item, defaults = {}, onsaved, locate = false
     autoPrice = price.auto;
     unsure = null;
     drawUnsure();
-    showResults('');
+    lookUp('');
     setError('title');
     setPoint(hasPoint(place) ? { lat: place.lat, lng: place.lng } : null, { keepPlace: true });
     refreshMore();
     controls.time.focus({ preventScroll: true });
   }
-  controls.title.addEventListener('input', () => showResults(controls.title.value));
+  controls.title.addEventListener('input', () => lookUp(controls.title.value));
 
   // 고른 장소와 다른 제목으로 바꾸면 장소 연결을 끊고, 남은 위치·도시·비용이 맞는지 묻습니다.
   let checkedTitle = first.title, unsure = null, asked = false;
@@ -172,7 +197,7 @@ export function openPlanForm(ctx, { item, defaults = {}, onsaved, locate = false
     stay: ['title', 'date', 'endDate', 'time', 'endTime', 'place', 'city'],
     spot: ['title', 'date', 'time', 'endDate', 'endTime', 'place', 'city'],
   };
-  const nodesOf = (key) => (key === 'title' ? [slots.title, unsureBox, results, resultCount] : key === 'place' ? [slots.place, pinBox] : [slots[key]]);
+  const nodesOf = (key) => (key === 'title' ? [slots.title, unsureBox, results, resultNote, resultCount] : key === 'place' ? [slots.place, pinBox] : [slots[key]]);
   function arrange() {
     const category = kind.value, shape = isMove(category) ? 'move' : category === '숙소' ? 'stay' : 'spot';
     const names = {
@@ -186,7 +211,7 @@ export function openPlanForm(ctx, { item, defaults = {}, onsaved, locate = false
     extra.replaceChildren(...(shape === 'move' ? ['title', 'place'].flatMap(nodesOf) : []));
     extra.hidden = shape !== 'move';
     controls.vehicle.placeholder = category === '항공' ? '예: MS123' : '';
-    showResults('');
+    lookUp('');
   }
   function changeKind(next) {
     if (!statusTouched) status.value = defaultStatus(next);
@@ -277,6 +302,7 @@ export function openPlanForm(ctx, { item, defaults = {}, onsaved, locate = false
     title: item ? '일정 고치기' : '일정 등록', body: form,
     footer: el('button', { type: 'submit', className: 'btn btn-primary', textContent: item ? '고친 내용 저장' : '등록하기', attrs: { form: form.id } }),
     onclose() {
+      findOnline('');
       map?.destroy();
       // 브라우저가 확인 없이 닫는 경우(뒤로 가기 두 번 등)에도 쓰던 내용을 되살릴 수 있게 합니다.
       if (dirty()) toast('저장하지 않고 닫았어요', { action: '다시 열기', onaction: () => openPlanForm(ctx, { item, defaults: read(), onsaved, restored: true }) });

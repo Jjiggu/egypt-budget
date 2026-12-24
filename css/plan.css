@@ -128,6 +128,7 @@
 .plan-results { margin-top: -8px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; } .plan-results li + li { border-top: 1px solid var(--line); }
 .plan-result { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 8px 12px; text-align: left; } .plan-result svg { flex: none; color: var(--nile); } .plan-result:active { background: var(--fill); }
 .plan-result strong, .plan-result small { display: block; } .plan-result small { color: var(--ink-3); font-size: 14px; }
+.plan-result-online { margin-right: 6px; } .plan-result-note { margin-top: -8px; color: var(--ink-3); font-size: 13px; } .plan-result-note a { color: inherit; }
 .plan-pin { margin-top: -8px; } .plan-pin-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--ink-3); }
 .plan-pin-text { flex: 1; min-width: 130px; color: var(--ink-2); font-size: 14px; }
 .plan-form-map { height: 260px; margin-top: 8px; border-radius: 12px; overflow: hidden; }
