@@ -46,6 +46,8 @@ export function mount(root, ctx) {
   }
   const addPlan = () => openForm('plan-form', 'openPlanForm', ctx, { defaults: { date: focusDate() } });
   const addExpense = () => openForm('expense-form', 'openExpenseForm', ctx, { defaults: { date: ctx.today() } });
+  // 일정 화면의 그날을 열고 그 일정의 상세를 띄웁니다. 내일 일정은 내일로, 어제 시작해 이어지는 일정은 오늘로 엽니다.
+  const openPlan = (item, today) => ctx.nav('plan', { date: item.date > today ? item.date : today, item: item.id });
 
   function hero({ dates, phase, daysLeft, day }) {
     const big = phase === 'before' ? `D-${daysLeft}` : phase === 'during' ? `${day}일차` : phase === 'after' ? '다녀왔어요' : '';
@@ -53,7 +55,7 @@ export function mount(root, ctx) {
     const { sync } = state;
     const bad = sync.state === 'error' || sync.state === 'auth';
     const nights = dates.length > 1 ? daysBetween(dates[0], dates.at(-1)) : 0;
-    return el('header', { className: 'home-hero' },
+    return el('header', { className: `home-hero${phase === 'during' ? ' home-hero-during' : ''}` },
       el('div', { className: 'home-hero-text' },
         sync.state !== 'saved' && sync.state !== 'syncing' && el('button', { type: 'button', className: `home-sync${bad ? ' home-sync-bad' : ''}`, dataset: { key: 'sync' }, onclick: () => ctx.nav(sync.state === 'auth' ? 'login' : 'settings') }, icon(bad ? 'info' : 'cloud', 18), el('span', { textContent: sync.message })),
         big && el('p', { className: 'home-day num', textContent: big }),
@@ -72,7 +74,7 @@ export function mount(root, ctx) {
     const until = label === '지금' && item.endTime ? ` · ${item.endTime}까지` : '';
     return el('article', { className: 'home-focus' },
       el('p', { className: 'home-focus-when num' }, el('strong', { textContent: label }), ` ${item.date > today ? '내일 ' : ''}${item.time}${until}`),
-      el('h3', { textContent: item.category === '숙소' ? `${item.title} 체크인` : item.title }),
+      el('h3', {}, el('button', { type: 'button', className: 'home-focus-open', dataset: { key: `focus-${item.id}` }, onclick: () => openPlan(item, today) }, el('span', { textContent: item.category === '숙소' ? `${item.title} 체크인` : item.title }), icon('next', 20))),
       where && where !== item.title && el('p', { className: 'home-focus-where', textContent: [where, item.vehicle].filter(Boolean).join(' · ') }),
       el('div', { className: 'home-focus-actions' },
         (item.lat !== null || item.place || item.to) && externalLink(mapsUrl({ ...item, place: item.place || item.to }), '지도에서 보기', { className: 'btn btn-ghost btn-small' }),
@@ -90,8 +92,9 @@ export function mount(root, ctx) {
       (current || next) && el('section', { className: 'section', attrs: { 'aria-label': '지금과 다음 일정' } }, el('div', { className: 'card' }, current && focusCard('지금', current, today), next && focusCard('다음', next, today))),
       section('오늘 동선', textButton('일정에서 보기', () => ctx.nav('plan', { date: today })),
         items.length ? el('ol', { className: 'card home-route' }, items.map((item) => el('li', { className: item === current ? 'home-route-now' : '' },
-          el('span', { className: 'home-route-time num', textContent: time(item) }), icon(PLAN_ICON[item.category], 20),
-          el('span', { className: 'home-route-title', textContent: item.category === '숙소' && item.endDate === today ? `${item.title} 체크아웃` : item.title }))))
+          el('button', { type: 'button', className: 'home-route-open', dataset: { key: `route-${item.id}` }, onclick: () => openPlan(item, today) },
+            el('span', { className: 'home-route-time num', textContent: time(item) }), icon(PLAN_ICON[item.category], 20),
+            el('span', { className: 'home-route-title', textContent: item.category === '숙소' && item.endDate === today ? `${item.title} 체크아웃` : item.title }), icon('next', 18)))))
           : el('p', { className: 'card muted', textContent: '오늘은 정해 둔 일정이 없어요.' }),
         noBed && el('p', { className: 'home-alert' }, icon('bed', 18), '오늘 밤 묵을 곳이 아직 없어요.')),
     ];

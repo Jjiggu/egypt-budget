@@ -66,5 +66,19 @@ test('크기, 이름, 서류 순서', () => {
   assert.deepEqual([formatSize(100), formatSize(204800), formatSize(1572864)], ['1KB', '200KB', '1.5MB']);
   assert.deepEqual([fileTitle('항공권.PDF'), fileTitle('.pdf')], ['항공권', '.pdf']);
   const plans = [{ id: 'b', date: '2030-01-05', time: null, files: [1] }, { id: 'a', date: '2030-01-05', time: '09:00', files: [1] }, { id: 'x', date: '2030-01-01', files: [] }];
-  assert.deepEqual(plansWithFiles(plans).map(({ id }) => id), ['a', 'b']);
+  assert.deepEqual(plansWithFiles(plans, '2030-01-01').upcoming.map(({ id }) => id), ['a', 'b']);
+});
+
+test('서류는 끝나지 않은 일정이 먼저, 지난 일정은 최근 것부터', () => {
+  const plans = [
+    { id: 'flight', date: '2030-01-03', time: '08:00', files: [1] },
+    { id: 'hotel', date: '2030-01-03', endDate: '2030-01-06', time: '15:00', files: [1] },
+    { id: 'museum', date: '2030-01-04', files: [1] },
+    { id: 'today', date: '2030-01-05', time: '09:00', files: [1] },
+    { id: 'tour', date: '2030-01-07', files: [1] },
+  ];
+  const { upcoming, past } = plansWithFiles(plans, '2030-01-05');
+  assert.deepEqual(upcoming.map(({ id }) => id), ['hotel', 'today', 'tour']);
+  assert.deepEqual(past.map(({ id }) => id), ['museum', 'flight']);
+  assert.deepEqual(plansWithFiles(plans, '2030-01-08').upcoming, []);
 });

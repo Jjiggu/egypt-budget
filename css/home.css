@@ -4,6 +4,7 @@
 .home-hero h1 { margin-top: 2px; font-size: 26px; font-weight: 800; line-height: 1.3; letter-spacing: -.03em; }
 .home-dates { margin-top: 6px; font-weight: 600; color: var(--ink-2); } .home-cities { font-size: 15px; color: var(--ink-2); }
 .home-scene { display: block; width: 100%; height: 150px; object-fit: cover; object-position: 50% 100%; margin-top: -6px; }
+.home-hero-during .home-scene { height: 64px; margin-top: 10px; } /* 여행 중에는 그림을 줄여 지금·다음 일정이 첫 화면에 들게 합니다 */
 .home-sync { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin-bottom: 14px; padding: 8px 12px; border-radius: 12px; background: var(--card); color: var(--ink-2); font-size: 14px; font-weight: 600; text-align: left; }
 .home-sync svg { flex: none; } .home-sync-bad { color: var(--bad); }
 .home-quick { display: flex; gap: 8px; margin-top: 16px; } .home-quick .btn { flex: 1; padding: 0 8px; } .home-quick .btn-ghost { background: var(--card); box-shadow: var(--shadow); }
@@ -15,11 +16,12 @@
 
 .home-focus + .home-focus { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
 .home-focus-when { font-size: 15px; font-weight: 600; color: var(--ink-2); } .home-focus-when strong { color: var(--nile); font-weight: 800; }
-.home-focus h3 { margin-top: 2px; font-size: 20px; font-weight: 800; letter-spacing: -.02em; } .home-focus-where { color: var(--ink-2); font-size: 15px; }
+.home-focus h3 { margin-top: 2px; font-size: 20px; font-weight: 800; letter-spacing: -.02em; }
+.home-focus-open { display: flex; align-items: center; gap: 4px; min-height: 44px; font-weight: inherit; text-align: left; } .home-focus-open svg { flex: none; color: var(--ink-3); } .home-focus-where { color: var(--ink-2); font-size: 15px; }
 .home-focus-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; } .home-focus-actions:empty { display: none; }
-.home-route { padding: 8px 16px; } .home-route li { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 0; }
+.home-route { padding: 8px 16px; } .home-route-open { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 0; text-align: left; }
 .home-route svg { flex: none; color: var(--ink-3); } .home-route-time { flex: none; width: 48px; font-size: 14px; font-weight: 600; color: var(--ink-2); }
-.home-route-title { min-width: 0; font-weight: 600; } .home-route-now :is(svg, .home-route-time, .home-route-title) { color: var(--nile); }
+.home-route-title { flex: 1; min-width: 0; font-weight: 600; } .home-route-now :is(svg, .home-route-time, .home-route-title) { color: var(--nile); }
 .home-alert { display: flex; align-items: center; gap: 8px; margin-top: 10px; color: var(--warn); font-size: 14px; font-weight: 600; } .home-alert svg { flex: none; }
 .home-start { margin-top: 28px; padding: 0; }
 
