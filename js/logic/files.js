@@ -25,9 +25,13 @@ export function fileProblem({ type, size, count }) {
 export const formatSize = (bytes) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))}KB` : `${(bytes / 1024 / 1024).toFixed(1)}MB`);
 export const fileTitle = (name) => name.replace(/\.(pdf|jpe?g|png|webp)$/i, '') || name;
 
-// 서류가 있는 일정만 날짜·시각 순으로
-export const plansWithFiles = (plans) => plans.filter(({ files }) => files?.length)
-  .sort((a, b) => a.date.localeCompare(b.date) || (a.time || '99').localeCompare(b.time || '99'));
+// 서류가 있는 일정. 끝나지 않은 일정(upcoming)은 날짜·시각 순으로 먼저, 끝난 일정(past)은 최근 것부터.
+export function plansWithFiles(plans, today) {
+  const list = plans.filter(({ files }) => files?.length)
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.time || '99').localeCompare(b.time || '99'));
+  const ended = (plan) => (plan.endDate || plan.date) < today;
+  return { upcoming: list.filter((plan) => !ended(plan)), past: list.filter(ended).reverse() };
+}
 
 // 할 일. held: 이 기기에 있는 파일 { id: 아직 안 올렸는지 }, gone: 어느 일정에도 없게 된 시각 { id: ms }.
 // 지운 것은 바로 없애지 않고 gone 에 적어 두었다가 GONE_AFTER 뒤에도 쓰는 일정이 없을 때만 없앱니다.
