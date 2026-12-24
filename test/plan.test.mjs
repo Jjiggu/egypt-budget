@@ -145,6 +145,24 @@ test('장소 찾기와 가까운 도시', () => {
   assert.equal(logic.nearestCity({ lat: 0, lng: 0 }, places), '');
 });
 
+test('온라인 장소 찾기(Photon)', () => {
+  assert.equal(logic.onlineQuery('Abu Simbel'), 'https://photon.komoot.io/api/?bbox=24.6,21.7,37.1,31.8&limit=5&lang=en&q=Abu%20Simbel');
+  for (const value of ['', ' ab ', '카르나크', 'Karnak 신전', null]) assert.equal(logic.onlineQuery(value), null, value);
+  const places = [{ name: '예시 신전', nameEn: 'Sample Temple', city: '룩소르', lat: 25.7188, lng: 32.6573 }];
+  const json = { features: [
+    { geometry: { coordinates: [32.6594, 25.7294] }, properties: { name: 'Karnak', osm_value: 'hotel', city: 'New Karnak' } },
+    { geometry: { coordinates: [29.9045, 31.2048] }, properties: { name: 'Karnak Hotel', osm_value: 'guest_house', city: 'Alexandria' } },
+    { geometry: { coordinates: [31.4175, 26.9934] }, properties: { name: 'Karnak', osm_value: 'pedestrian_way' } },
+    { geometry: { coordinates: [31.2, 30] }, properties: { osm_value: 'park' } },
+  ] };
+  assert.deepEqual(logic.fromPhoton(json, places), [
+    { name: 'Karnak', nameEn: 'Karnak', city: '룩소르', kind: '숙소', lat: 25.7294, lng: 32.6594 },
+    { name: 'Karnak Hotel', nameEn: 'Karnak Hotel', city: 'Alexandria', kind: '숙소', lat: 31.2048, lng: 29.9045 },
+    { name: 'Karnak', nameEn: 'Karnak', city: '', kind: 'pedestrian way', lat: 26.9934, lng: 31.4175 },
+  ]);
+  assert.deepEqual(logic.fromPhoton({}, places), []);
+});
+
 test('등록 시트 값 정리', () => {
   const base = { category: '이동', title: '', from: '예시역', to: '룩소르 역', vehicle: '1', city: '', date: '2030-01-04', endDate: '', time: '21:00', endTime: '06:00' };
   assert.equal(logic.arrivalDate(base), '2030-01-05');
