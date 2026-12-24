@@ -50,6 +50,8 @@
 .plan-gap { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--ink-3); font-size: 14px; }
 .plan-gap a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; color: var(--nile); font-weight: 600; text-decoration: none; }
 .plan-clash { padding: 2px 0 6px; color: var(--warn); font-size: 14px; font-weight: 600; }
+.plan-tag { padding: 2px 0 6px; color: var(--nile-dark); font-size: 14px; font-weight: 700; }
+.plan-row-now .plan-card { box-shadow: inset 0 0 0 2px var(--nile), var(--shadow); }
 
 .plan-card { position: relative; padding: 14px 16px; border-radius: var(--r-m); background: var(--card); box-shadow: var(--shadow); }
 .is-picked .plan-card { outline: 2px solid var(--sun); }

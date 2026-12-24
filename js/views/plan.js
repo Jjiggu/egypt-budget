@@ -2,6 +2,7 @@
 import { PLAN_STATUSES, addDays, dayLabel, toWon, tripDates } from '../model.js';
 import { PLAN_ICON, STATUS_TONE, badge, button, chips, el, emptyState, externalLink, formatMoney, formatWon, icon, iconButton, mapsUrl, openSheet, toast } from '../ui.js';
 import * as logic from '../logic/plan.js';
+import { nowAndNext } from '../logic/home.js';
 import { createMap } from '../map.js';
 import { openPlanForm } from './plan-form.js';
 import { fileChips, fileSection } from './file-viewer.js';
@@ -10,6 +11,7 @@ const EXPENSE_CATEGORY = { 항공: '교통', 이동: '교통', 숙소: '숙소',
 const LODGING_STAGE = { start: '체크인', middle: '숙박 중', end: '체크아웃' };
 let mapSize = 'normal'; // 화면을 오가도 이번에 고른 지도 크기를 지킵니다.
 
+const clock = () => new Date().toTimeString().slice(0, 5);
 const timeRange = (item) => [item.time, item.endTime].filter(Boolean).join(' – ');
 const shortDate = (date) => { const { short, weekday } = dayLabel(date, date); return `${short} ${weekday}`; };
 
@@ -18,7 +20,7 @@ export function mount(root, ctx, params = {}) {
   let dates = tripDates(state.trip, state.plans);
   let date = logic.initialDate(dates, ctx.today(), params.date);
   let centers = new Map(), shownDay = ctx.today();
-  let map = null, mapKey = '', picked = null, detail = null, issues = null, destroyed = false;
+  let map = null, mapKey = '', picked = null, detail = null, issues = null, destroyed = false, shownNow = '';
 
   // ── 틀 ──
   const issueButton = el('button', { type: 'button', className: 'plan-issue-btn', onclick: openIssues });
@@ -150,7 +152,13 @@ export function mount(root, ctx, params = {}) {
     (key(step)?.disabled ? key(-step) : key(step))?.focus();
   }
 
+  // 오늘이면 지금 하는 일정과 다음 일정(홈과 같은 판단). 다른 날은 없음.
+  const nowOn = (day) => (day === ctx.today() ? nowAndNext(state.plans, day, clock()) : { current: null, next: null });
+  const nowKey = ({ current, next }) => `${current?.id}|${next?.id}`;
+
   function dayView() {
+    const now = nowOn(date);
+    shownNow = nowKey(now);
     const items = logic.itemsOn(state.plans, date), { pinOf } = logic.dayPins(items, centers), untimed = logic.untimedOn(state.plans, date);
     const { day, short, weekday } = dayLabel(date, dates[0]);
     const clashes = new Set(logic.overlapsOn(state.plans, date).map(({ b }) => b.id));
@@ -163,8 +171,9 @@ export function mount(root, ctx, params = {}) {
         ? el('button', { type: 'button', className: `plan-dot plan-dot-${pin.tone}${pin.rough ? ' plan-dot-rough' : ''} num`, onclick: () => showOnMap(item.id, pin.id), dataset: { key: `dot-${item.id}` }, attrs: { 'aria-label': `${pin.label}번 ${item.title} ${pin.rough ? '대략 위치 ' : ''}지도에서 보기` } }, el('span', { textContent: pin.label }))
         : el('span', { className: 'plan-dot' }, el('span', {}, icon(PLAN_ICON[item.category], 16)));
       const place = untimed.findIndex(({ id }) => id === item.id);
-      return [between, el('li', { className: `plan-row${isPicked({ pin: pin?.id, item: item.id }) ? ' is-picked' : ''}`, dataset: { pin: pin?.id || item.id, item: item.id } }, marker, el('div', { className: 'plan-row-main' },
-        clashes.has(item.id) && el('p', { className: 'plan-clash', textContent: '다른 일정과 시간이 겹쳐요' }), card(item, date, untimed.length > 1 && place >= 0 && { index: place, count: untimed.length })))];
+      const tag = item.id === now.current?.id ? '지금 하는 일정' : item.id === now.next?.id ? '다음 일정' : '';
+      return [between, el('li', { className: `plan-row${isPicked({ pin: pin?.id, item: item.id }) ? ' is-picked' : ''}${item.id === now.current?.id ? ' plan-row-now' : ''}`, dataset: { pin: pin?.id || item.id, item: item.id } }, marker, el('div', { className: 'plan-row-main' },
+        tag && el('p', { className: 'plan-tag', textContent: tag }), clashes.has(item.id) && el('p', { className: 'plan-clash', textContent: '다른 일정과 시간이 겹쳐요' }), card(item, date, untimed.length > 1 && place >= 0 && { index: place, count: untimed.length })))];
     });
     return [
       el('div', { className: 'plan-day-head' }, el('h2', {}, `${day}일차`, el('span', { textContent: `${short} ${weekday}` })), el('p', { className: 'muted', textContent: logic.citiesOn(state.plans, date).join(' · ') })),
@@ -291,7 +300,8 @@ export function mount(root, ctx, params = {}) {
 
   setMapSize(mapSize);
   render();
-  if (state.plans.some(({ id }) => id === params.item)) openDetail(params.item); // 홈에서 일정을 눌러 들어온 경우
+  if (state.plans.some(({ id }) => id === params.item)) openDetail(params.item);
+  const timer = setInterval(() => { if (!destroyed && date !== null && nowKey(nowOn(date)) !== shownNow) render(); }, 30000); // 시간이 지나 «지금» 이 바뀌면 다시 그립니다 // 홈에서 일정을 눌러 들어온 경우
   import('../data/places.js').then(({ PLACES }) => { centers = logic.cityCenters(PLACES); if (!destroyed) render(); }, () => { /* 도시 중심을 몰라도 정확한 핀은 그립니다 */ });
   return {
     update(next) {
@@ -306,6 +316,6 @@ export function mount(root, ctx, params = {}) {
       detail?.draw();
       issues?.draw();
     },
-    destroy() { destroyed = true; map?.destroy(); detail?.sheet.close(); issues?.sheet.close(); page.remove(); },
+    destroy() { destroyed = true; clearInterval(timer); map?.destroy(); detail?.sheet.close(); issues?.sheet.close(); page.remove(); },
   };
 }
