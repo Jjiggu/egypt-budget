@@ -291,6 +291,7 @@ export function mount(root, ctx, params = {}) {
 
   setMapSize(mapSize);
   render();
+  if (state.plans.some(({ id }) => id === params.item)) openDetail(params.item); // 홈에서 일정을 눌러 들어온 경우
   import('../data/places.js').then(({ PLACES }) => { centers = logic.cityCenters(PLACES); if (!destroyed) render(); }, () => { /* 도시 중심을 몰라도 정확한 핀은 그립니다 */ });
   return {
     update(next) {
