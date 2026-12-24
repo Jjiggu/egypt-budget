@@ -191,12 +191,12 @@ export const TABLES = {
     table: 'trip_wallet_plans', conflict: 'id',
     toRow: (item) => ({
       id: item.id, starts_on: item.date, ends_on: item.endDate, start_time: item.time, end_time: item.endTime, category: item.category, title: item.title,
-      place: item.place, city: item.city, lat: item.lat, lng: item.lng, place_id: item.placeId, booking_status: item.status, currency: item.currency, amount: item.amount,
+      place: item.place, city: item.city, lat: item.lat, lng: item.lng, place_id: item.placeId, booking_status: item.status, currency: item.currency, amount: item.amount, pay_method: item.method,
       note: item.note, link: item.link, from_place: item.from, to_place: item.to, vehicle: item.vehicle, files: item.files || [], created_at: time(item.createdAt),
     }),
     fromRow: (row) => ({
       id: row.id, date: row.starts_on, endDate: row.ends_on, time: row.start_time, endTime: row.end_time, category: row.category, title: row.title,
-      place: row.place, city: row.city, lat: number(row.lat), lng: number(row.lng), placeId: row.place_id, status: row.booking_status, currency: row.currency, amount: number(row.amount),
+      place: row.place, city: row.city, lat: number(row.lat), lng: number(row.lng), placeId: row.place_id, status: row.booking_status, currency: row.currency, amount: number(row.amount), method: row.pay_method,
       note: row.note, link: row.link, from: row.from_place, to: row.to_place, vehicle: row.vehicle, files: row.files, createdAt: created(row),
     }),
   },

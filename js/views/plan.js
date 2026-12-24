@@ -262,7 +262,7 @@ export function mount(root, ctx, params = {}) {
         status,
         el('dl', { className: 'plan-facts' },
           row(item.category === '숙소' ? '숙박' : '날짜', when), row('편명', item.vehicle), row('장소', [item.place, item.city].filter(Boolean).join(' · ')),
-          row('예상 비용', cost(item, '') || '미정'), row('메모', item.note)),
+          row('예상 비용', cost(item, '') || '미정'), row('낼 수단', item.method), row('메모', item.note)),
         el('div', { className: 'plan-detail-links' },
           !logic.hasPoint(item) && button('정확한 위치 넣기', { kind: 'ghost', iconName: 'pin', className: 'btn btn-ghost btn-small', onclick: () => edit({ locate: true }) }),
           externalLink(mapsUrl(target), '지도 열기', { className: 'btn btn-ghost btn-small' }),

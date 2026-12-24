@@ -8,12 +8,12 @@ const sample = () => ({
   trip: { ...DEFAULT_TRIP, title: '예시 이집트 여행', startDate: '2030-01-04', endDate: '2030-01-08', budget: 2000000 },
   plans: [
     plan('p1', { date: '2030-01-04', time: '08:00', endTime: '12:30', category: '항공', title: '예시항공 카이로행', from: '아부다비', to: '카이로', vehicle: 'EX713', city: '카이로', status: '예약됨', currency: 'KRW', amount: 900000 }),
-    plan('p2', { date: '2030-01-04', endDate: '2030-01-06', time: '15:00', category: '숙소', title: '예시 호텔', place: '예시 거리 1', city: '카이로', lat: 30.0444, lng: 31.2357, status: '예약됨', currency: 'KRW', amount: 90000 }),
+    plan('p2', { date: '2030-01-04', endDate: '2030-01-06', time: '15:00', category: '숙소', title: '예시 호텔', place: '예시 거리 1', city: '카이로', lat: 30.0444, lng: 31.2357, status: '예약됨', currency: 'KRW', amount: 90000, method: '카드' }),
     plan('p3', { date: '2030-01-05', time: '09:00', category: '관광', title: '기자 피라미드', place: 'Giza Necropolis', city: '기자', lat: 29.9792, lng: 31.1342, status: '미예약', currency: 'EGP', amount: 700 }),
     plan('p4', { date: '2030-01-05', time: '13:00', category: '식사', title: '피라미드 앞 점심', place: '예시 식당', city: '기자', lat: 29.9753, lng: 31.1376, status: '예약 불필요', currency: 'EGP', amount: 350 }),
     plan('p5', { date: '2030-01-05', time: '16:30', category: '관광', title: '이집트 박물관', place: 'Egyptian Museum', city: '카이로', lat: 30.0478, lng: 31.2336, status: '확인 필요', note: '마지막 입장 시각 확인' }),
     plan('p6', { date: '2030-01-06', endDate: '2030-01-07', time: '21:00', category: '이동', title: '예시 야간열차', from: '카이로', to: '룩소르', city: '룩소르', status: '미예약', currency: 'USD', amount: 90 }),
-    plan('p7', { date: '2030-01-07', time: '10:00', category: '투어', title: '카르나크 신전 투어', place: 'Karnak', city: '룩소르', lat: 25.7188, lng: 32.6573, status: '예약됨', currency: 'USD', amount: 40, link: 'https://example.com/tour' }),
+    plan('p7', { date: '2030-01-07', time: '10:00', category: '투어', title: '카르나크 신전 투어', place: 'Karnak', city: '룩소르', lat: 25.7188, lng: 32.6573, status: '예약됨', currency: 'USD', amount: 40, method: '현금', link: 'https://example.com/tour' }),
   ],
   expenses: [
     { id: 'e1', date: '2029-12-01', category: '교통', note: '예시항공 왕복', currency: 'KRW', amount: 900000, won: 900000, method: '카드', planId: 'p1', createdAt: 1 },

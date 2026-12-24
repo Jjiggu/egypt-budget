@@ -48,6 +48,7 @@
 .money-share .money-bar { grid-column: 1 / -1; }
 .money-after { margin: 4px 0; font-size: 15px; }
 .money-planned { padding: 4px 16px; }
+.money-prepare { margin-top: 10px; } .money-prepare li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; font-size: 15px; } .money-prepare li + li { border-top: 1px solid var(--line); } .money-prepare span { text-align: right; }
 .money-planned li { display: flex; align-items: center; gap: 12px; padding: 12px 0; } .money-planned li + li { border-top: 1px solid var(--line); }
 .money-planned small { display: block; color: var(--ink-3); font-size: 14px; } .money-planned .money-balance { color: var(--ink); font-weight: 600; } .money-planned .btn { flex: none; }
 
