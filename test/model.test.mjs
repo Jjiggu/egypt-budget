@@ -10,6 +10,10 @@ test('일정은 날짜·종류·제목이면 되고 빈 금액은 null', () => {
   assert.deepEqual(errors, {});
   assert.deepEqual([item.title, item.amount, item.status, item.lat], ['예시', null, '미예약', null]);
 });
+test('일정의 낼 수단은 현금·카드만, 나머지는 정하지 않은 것', () => {
+  const method = (value) => normalizePlan({ id: 'x', date: '2030-01-04', category: '숙소', title: '예시', method: value }).item.method;
+  assert.deepEqual(['현금', '카드', '', null, '계좌이체', undefined].map(method), ['현금', '카드', null, null, null, null]);
+});
 test('일정의 잘못된 값은 칸별 오류', () => {
   assert.deepEqual(planErrors({ date: '2030-02-30' }), ['date']);
   assert.deepEqual(planErrors({ endDate: '2030-01-03' }), ['endDate']);

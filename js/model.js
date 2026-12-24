@@ -68,6 +68,7 @@ export function normalizePlan(input) {
     status: input.status || '미예약',
     currency: input.currency || 'EGP',
     amount: blank(input.amount) ? null : Number(input.amount),
+    method: PAY_METHODS.includes(input.method) ? input.method : null, // 낼 때 쓸 수단(현장 결제 준비용). 정하지 않았으면 null.
     note: text(input.note),
     link: text(input.link),
     // 항공·이동 전용. 비어 있으면 ''.

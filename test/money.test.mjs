@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeExpense } from '../js/model.js';
-import { byCategory, byMethod, dailyTotals, filterExpenses, groupByDate, parseAmount, percentLabel, planBalance, planDefaults, plannedCosts, priceExpense, summarize, toCsv, wonToCurrency } from '../js/logic/money.js';
+import { byCategory, byMethod, byPayMethod, dailyTotals, filterExpenses, groupByDate, parseAmount, percentLabel, planBalance, planDefaults, plannedCosts, priceExpense, summarize, toCsv, wonToCurrency } from '../js/logic/money.js';
 import { tripPhase } from '../js/logic/home.js';
 
 const rates = { EGP: 24.8, USD: 1338 };
@@ -145,4 +145,23 @@ test('환율 계산과 일정에서 넘어온 값', () => {
   assert.deepEqual([wonToCurrency(10000, 24.8), wonToCurrency(24.8, 24.8)], [403.23, 1]);
   assert.deepEqual(planDefaults(plan('b', '2030-01-07', 100), [], rates, '2030-01-05'), { planId: 'b', amount: 100, currency: 'EGP', category: '입장료', note: '예시 b' });
   assert.equal(planDefaults(plan('d', '2030-01-07', null), [], rates, '2030-01-05').amount, null);
+});
+
+test('예정: 낼 수단별로 통화마다 더하고, 지출로 적을 때 그 수단을 채운다', () => {
+  const stays = [
+    plan('h', '2030-01-06', 69, { currency: 'USD', method: '카드', category: '숙소' }),
+    plan('g', '2030-01-07', 30.18, { currency: 'USD', method: '현금', category: '숙소' }),
+    plan('t', '2030-01-07', 550, { method: '현금' }),
+    plan('m', '2030-01-07', 0.1, { currency: 'USD', method: '현금' }),
+    plan('x', '2030-01-08', 700),
+  ];
+  const { items, methods } = plannedCosts(stays, [], rates, '2030-01-05');
+  assert.deepEqual(methods, [
+    { method: '현금', won: 40381 + 13640 + 134, count: 3, sums: [{ currency: 'USD', amount: 30.28 }, { currency: 'EGP', amount: 550 }] },
+    { method: '카드', won: 92322, count: 1, sums: [{ currency: 'USD', amount: 69 }] },
+    { method: '미지정', won: 17360, count: 1, sums: [{ currency: 'EGP', amount: 700 }] },
+  ]);
+  assert.deepEqual(byPayMethod(items.filter(({ plan }) => plan.method === '카드')).map(({ method }) => method), ['카드']);
+  assert.equal(planDefaults(stays[1], [], rates, '2030-01-05').method, '현금');
+  assert.equal('method' in planDefaults(stays[4], [], rates, '2030-01-05'), false);
 });

@@ -51,14 +51,24 @@ const paidFor = (plan, expenses) => expenses.filter(({ planId }) => planId === p
 // 일정에서 지출 시트로 넘어갈 때 채울 값. 이미 다 냈으면 금액은 비워 둡니다.
 export function planDefaults(plan, expenses, rates, today) {
   const balance = planBalance(plan, paidFor(plan, expenses), rates, today);
-  return { planId: plan.id, amount: balance?.amount ?? null, currency: balance?.currency ?? plan.currency, category: PLAN_TO_EXPENSE[plan.category], note: plan.title };
+  return { planId: plan.id, amount: balance?.amount ?? null, currency: balance?.currency ?? plan.currency, category: PLAN_TO_EXPENSE[plan.category], note: plan.title, ...(plan.method && { method: plan.method }) };
 }
 
 // 앞으로 나갈 일정 비용과 잔금. 금액도 지출도 없는 일정은 더하지 않고 수만 셉니다.
 export function plannedCosts(plans, expenses, rates, today) {
   const items = plans.map((plan) => ({ plan, ...planBalance(plan, paidFor(plan, expenses), rates, today) })).filter(({ won }) => won > 0)
     .sort((a, b) => a.plan.date.localeCompare(b.plan.date) || (a.plan.time || '99').localeCompare(b.plan.time || '99'));
-  return { items, won: sumWon(items), unknown: plans.filter((plan) => plan.amount === null && !paidFor(plan, expenses).length).length };
+  return { items, won: sumWon(items), methods: byPayMethod(items), unknown: plans.filter((plan) => plan.amount === null && !paidFor(plan, expenses).length).length };
+}
+
+// 예정 비용을 낼 수단(현금·카드·미지정)별로 묶고 통화마다 더합니다. 현금은 통화별로 챙겨야 해서 원화로 합치지 않습니다.
+export function byPayMethod(items) {
+  return [...PAY_METHODS, NO_METHOD].map((method) => {
+    const mine = items.filter(({ plan }) => (plan.method || NO_METHOD) === method);
+    const cents = new Map();
+    for (const { amount, currency } of mine) cents.set(currency, (cents.get(currency) || 0) + Math.round(amount * 100));
+    return { method, won: sumWon(mine), count: mine.length, sums: [...cents].map(([currency, value]) => ({ currency, amount: value / 100 })) };
+  }).filter(({ count }) => count > 0);
 }
 
 export function summarize({ trip, plans, expenses }, today) {

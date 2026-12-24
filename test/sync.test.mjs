@@ -139,7 +139,7 @@ test('예전 앱이 다시 열렸다면 안 올린 변경만 얹고 새 앱의 �
 
 test('서버 행으로 바꿨다가 되돌려도 같다', () => {
   const items = {
-    plans: plan('a', { endDate: '2030-01-05', time: '21:00', endTime: '07:30', category: '항공', place: '공항', city: '룩소르', lat: 25.7, lng: 32.6, placeId: 'karnak', currency: 'USD', amount: 90.5, from: '카이로', to: '룩소르', vehicle: 'EX1', note: '메모', link: 'https://example.com', status: '예약됨' }),
+    plans: plan('a', { endDate: '2030-01-05', time: '21:00', endTime: '07:30', category: '항공', place: '공항', city: '룩소르', lat: 25.7, lng: 32.6, placeId: 'karnak', currency: 'USD', amount: 90.5, method: '카드', from: '카이로', to: '룩소르', vehicle: 'EX1', note: '메모', link: 'https://example.com', status: '예약됨' }),
     expenses: expense('e', { currency: 'USD', amount: 33, rate: 1338, method: '현금', planId: 'a' }),
     saved: { id: 's', placeId: 'karnak', createdAt: 1 },
     checks: { id: 'c', group: '짐', title: '보조 배터리', done: true, createdAt: 1 },

@@ -1,5 +1,5 @@
 // 일정 등록·수정 시트. openPlanForm(ctx, { item } | { defaults }) 로 어느 화면에서나 엽니다.
-import { CURRENCIES, PLAN_CATEGORIES, PLAN_STATUSES, addDays, daysBetween, isDate } from '../model.js';
+import { CURRENCIES, PAY_METHODS, PLAN_CATEGORIES, PLAN_STATUSES, addDays, daysBetween, isDate } from '../model.js';
 import { PLAN_ICON, button, chips, confirmSheet, el, field, formatMoney, icon, newId, openSheet, select, toast } from '../ui.js';
 import { parseAmount } from '../logic/money.js';
 import { arrivalDate, cityCenters, defaultStatus, fromPhoton, hasHangul, hasPoint, isMove, itemsOn, nearestCity, onlineQuery, openedArrival, parsePoint, planFromForm, priceForPlace, roughCity, searchPlaces, titleKeepsPlace, titleToEdit } from '../logic/plan.js';
@@ -43,6 +43,7 @@ export function openPlanForm(ctx, { item, defaults = {}, onsaved, locate = false
 
   const kind = chips(PLAN_CATEGORIES.map((value) => ({ value, label: value, iconName: PLAN_ICON[value] })), { value: first.category, label: '일정 종류', onchange: changeKind });
   const status = chips(PLAN_STATUSES, { value: first.status || defaultStatus(first.category), label: '예약 상태', onchange: () => { statusTouched = true; } });
+  const pay = chips([{ value: '', label: '미정' }, ...PAY_METHODS], { value: first.method || '', label: '낼 수단' });
 
   // ── 장소 찾기 ──
   const results = el('ul', { className: 'plan-results field-wide', hidden: true, attrs: { 'aria-label': '장소 찾기 결과' } });
@@ -180,12 +181,14 @@ export function openPlanForm(ctx, { item, defaults = {}, onsaved, locate = false
   const moreHint = el('small', {});
   const money = el('div', { className: 'plan-money field-wide' }, slot('amount', '예상 비용'), slot('currency', '통화'));
   const extra = el('div', { className: 'fields' }); // 이동의 이름·위치처럼 가끔 쓰는 칸
-  const more = el('details', { className: 'plan-more', open: Boolean(item && (item.amount !== null || item.note || item.link)) },
+  const more = el('details', { className: 'plan-more', open: Boolean(item && (item.amount !== null || item.method || item.note || item.link)) },
     el('summary', {}, el('span', { textContent: '더 적기' }), moreHint, icon('down', 20)),
-    extra, el('div', { className: 'fields' }, money, slot('link', '예약 링크', { wide: true }), slot('note', '메모', { wide: true })));
+    extra, el('div', { className: 'fields' }, money,
+      el('div', { className: 'plan-status field-wide' }, el('p', { className: 'field-label', textContent: '낼 수단' }), pay, el('small', { className: 'muted', textContent: '현장에서 낼 돈이면 골라 두세요. 가계부 예정에서 현금·카드별로 모아 보여 드려요.' })),
+      slot('link', '예약 링크', { wide: true }), slot('note', '메모', { wide: true })));
   function refreshMore() {
     const amount = parseAmount(controls.amount.value);
-    moreHint.textContent = Number.isFinite(amount) ? `예상 ${formatMoney(amount, controls.currency.value)}` : '비용, 링크, 메모';
+    moreHint.textContent = Number.isFinite(amount) ? `예상 ${formatMoney(amount, controls.currency.value)}${pay.value ? ` · ${pay.value}` : ''}` : '비용, 링크, 메모';
   }
   more.addEventListener('input', refreshMore);
 
@@ -270,7 +273,7 @@ export function openPlanForm(ctx, { item, defaults = {}, onsaved, locate = false
   for (const key of KEYS) controls[key].addEventListener('input', () => setError(key));
 
   // ── 저장·닫기 ──
-  const read = () => ({ ...Object.fromEntries(KEYS.map((key) => [key, controls[key].value])), category: kind.value, status: status.value, lat: point?.lat ?? null, lng: point?.lng ?? null, placeId });
+  const read = () => ({ ...Object.fromEntries(KEYS.map((key) => [key, controls[key].value])), category: kind.value, status: status.value, method: pay.value, lat: point?.lat ?? null, lng: point?.lng ?? null, placeId });
   function save(event) {
     event.preventDefault();
     if (saved) return;
