@@ -59,7 +59,7 @@ export function createStore() {
     const attached = doc.plans.flatMap((plan) => plan.files || []).map(({ id }) => files[id]);
     const uploads = attached.filter((value) => value === 'waiting').length, refused = attached.filter((value) => value === 'failed').length;
     const sync = describeSync(doc, { online: navigator.onLine, busy: running, expired: auth === 'expired', failed, unread, uploads, refused });
-    state = { user, auth, sync, files, trip: doc.trip, plans: doc.plans, expenses: doc.expenses, saved: doc.saved, checks: doc.checks };
+    state = { user, auth, sync, files, trip: doc.trip, plans: doc.plans, expenses: doc.expenses, extras: doc.extras, saved: doc.saved, checks: doc.checks };
     listeners.forEach((fn) => fn(state));
   }
 
@@ -272,7 +272,7 @@ export function createStore() {
     return { ok: true, item };
   }
 
-  state = { user, auth, sync: describeSync(doc), trip: structuredClone(DEFAULT_TRIP), plans: [], expenses: [], saved: [], checks: [] };
+  state = { user, auth, sync: describeSync(doc), trip: structuredClone(DEFAULT_TRIP), plans: [], expenses: [], extras: [], saved: [], checks: [] };
   return {
     get: () => state,
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },

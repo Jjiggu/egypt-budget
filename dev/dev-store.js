@@ -22,13 +22,17 @@ const sample = () => ({
     { id: 'e4', date: '2030-01-05', category: '입장료', note: '피라미드', currency: 'EGP', amount: 700, rate: 24.8, method: '카드', planId: 'p3', createdAt: 4 },
     { id: 'e5', date: '2030-01-05', category: '기타', note: '비자', currency: 'USD', amount: 33, rate: 1338, method: '현금', createdAt: 5 },
   ].map((item) => NORMALIZERS.expenses(item).item),
+  extras: [
+    { id: 'x1', category: '기념품', title: '향신료와 파피루스', currency: 'EGP', amount: 1500, method: '현금', createdAt: 1 },
+    { id: 'x2', category: '팁', currency: 'EGP', amount: 600, method: '현금', createdAt: 2 },
+  ].map((item) => NORMALIZERS.extras(item).item),
   saved: [],
   checks: [{ id: 'c1', group: '필수', title: '여권 유효기간 확인', done: true, createdAt: 1 }, { id: 'c2', group: '짐', title: '보조 배터리', done: false, createdAt: 2 }],
 });
 
 export function createDevStore({ empty = false } = {}) {
   let state = sample();
-  if (empty) state = { ...state, trip: { ...DEFAULT_TRIP }, plans: [], expenses: [], saved: [], checks: [] };
+  if (empty) state = { ...state, trip: { ...DEFAULT_TRIP }, plans: [], expenses: [], extras: [], saved: [], checks: [] };
   const listeners = new Set();
   const emit = (next) => { state = { ...state, ...next }; listeners.forEach((fn) => fn(state)); };
   return {

@@ -4,7 +4,7 @@ import { FILE_LIMIT, FILE_TYPES } from './logic/files.js';
 
 export const PLAN_CATEGORIES = ['항공', '이동', '숙소', '관광', '투어', '식사', '기타'];
 export const PLAN_STATUSES = ['예약됨', '미예약', '확인 필요', '예약 불필요'];
-export const EXPENSE_CATEGORIES = ['식비', '교통', '숙소', '입장료', '쇼핑', '기타'];
+export const EXPENSE_CATEGORIES = ['식비', '교통', '숙소', '입장료', '쇼핑', '기념품', '팁', '기타'];
 export const CURRENCIES = ['EGP', 'KRW', 'USD'];
 export const PAY_METHODS = ['현금', '카드'];
 export const CHECK_GROUPS = ['필수', '예약', '짐', '현지', '기타'];
@@ -130,6 +130,27 @@ export function normalizeExpense(input) {
   return { item, errors };
 }
 
+// 일정 없이 따로 적은 예정 지출(기념품, 팁 등). 낸 돈은 지출의 planId 에 이 id 를 넣어 잇습니다.
+export function normalizeExtra(input) {
+  const errors = {};
+  const item = {
+    id: input.id,
+    category: input.category,
+    title: text(input.title) || text(input.category),
+    currency: input.currency || 'EGP',
+    amount: Number(input.amount),
+    method: PAY_METHODS.includes(input.method) ? input.method : null,
+    createdAt: stamp(input.createdAt),
+  };
+  if (typeof item.id !== 'string' || !item.id) errors.id = '예정 번호가 없습니다.';
+  if (!EXPENSE_CATEGORIES.includes(item.category)) errors.category = '분류를 선택해 주세요.';
+  checkLengths(item, ['title'], errors);
+  if (!CURRENCIES.includes(item.currency)) errors.currency = '통화를 선택해 주세요.';
+  checkAmount(item.amount, item.currency, errors);
+  if (!(item.amount > 0)) errors.amount = '0보다 큰 금액을 입력해 주세요.';
+  return { item, errors };
+}
+
 export function normalizeCheck(input) {
   const errors = {};
   const item = {
@@ -175,7 +196,7 @@ export function normalizeTrip(input) {
   return { item, errors };
 }
 
-export const NORMALIZERS = { plans: normalizePlan, expenses: normalizeExpense, checks: normalizeCheck, saved: normalizeSaved };
+export const NORMALIZERS = { plans: normalizePlan, expenses: normalizeExpense, extras: normalizeExtra, checks: normalizeCheck, saved: normalizeSaved };
 
 // 금액 → 원. 금액이 없으면 null.
 export function toWon(amount, currency, rates) {

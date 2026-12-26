@@ -51,13 +51,14 @@ const paidFor = (plan, expenses) => expenses.filter(({ planId }) => planId === p
 // 일정에서 지출 시트로 넘어갈 때 채울 값. 이미 다 냈으면 금액은 비워 둡니다.
 export function planDefaults(plan, expenses, rates, today) {
   const balance = planBalance(plan, paidFor(plan, expenses), rates, today);
-  return { planId: plan.id, amount: balance?.amount ?? null, currency: balance?.currency ?? plan.currency, category: PLAN_TO_EXPENSE[plan.category], note: plan.title, ...(plan.method && { method: plan.method }) };
+  return { planId: plan.id, amount: balance?.amount ?? null, currency: balance?.currency ?? plan.currency, category: PLAN_TO_EXPENSE[plan.category] ?? plan.category, note: plan.title, ...(plan.method && { method: plan.method }) };
 }
 
 // 앞으로 나갈 일정 비용과 잔금. 금액도 지출도 없는 일정은 더하지 않고 수만 셉니다.
-export function plannedCosts(plans, expenses, rates, today) {
-  const items = plans.map((plan) => ({ plan, ...planBalance(plan, paidFor(plan, expenses), rates, today) })).filter(({ won }) => won > 0)
-    .sort((a, b) => a.plan.date.localeCompare(b.plan.date) || (a.plan.time || '99').localeCompare(b.plan.time || '99'));
+// extras 는 일정 없이 따로 적은 예정입니다. 날짜가 없어 지난 것으로 보지 않고, 목록에서는 일정 뒤에 둡니다.
+export function plannedCosts(plans, expenses, rates, today, extras = []) {
+  const items = [...plans, ...[...extras].sort((a, b) => a.createdAt - b.createdAt)].map((plan) => ({ plan, ...planBalance(plan, paidFor(plan, expenses), rates, today) })).filter(({ won }) => won > 0)
+    .sort((a, b) => (a.plan.date || '9999').localeCompare(b.plan.date || '9999') || (a.plan.time || '99').localeCompare(b.plan.time || '99'));
   return { items, won: sumWon(items), methods: byPayMethod(items), unknown: plans.filter((plan) => plan.amount === null && !paidFor(plan, expenses).length).length };
 }
 
@@ -71,12 +72,12 @@ export function byPayMethod(items) {
   }).filter(({ count }) => count > 0);
 }
 
-export function summarize({ trip, plans, expenses }, today) {
+export function summarize({ trip, plans, expenses, extras }, today) {
   const { budget } = trip;
   const { phase, dates } = tripPhase(trip, plans, today); // 홈과 같은 기준: 정한 기간과 등록한 일정을 합친 범위
   const startDate = dates[0] ?? null, endDate = dates.at(-1) ?? null;
   const spent = sumWon(expenses);
-  const planned = plannedCosts(plans, expenses, trip.rates, today);
+  const planned = plannedCosts(plans, expenses, trip.rates, today, extras);
   const during = phase === 'during';
   const daysLeft = during ? daysBetween(today, endDate) + 1 : 0;
   const remaining = budget > 0 ? budget - spent : null;
