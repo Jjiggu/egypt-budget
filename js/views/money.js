@@ -1,7 +1,7 @@
-import { EXPENSE_CATEGORIES, PAY_METHODS, dayLabel, isDate } from '../model.js';
-import { button, chips, el, emptyState, field, formatMoney, formatWon, icon, openSheet, select, toast } from '../ui.js';
+import { CURRENCIES, EXPENSE_CATEGORIES, LIMITS, PAY_METHODS, dayLabel, isDate } from '../model.js';
+import { button, chips, el, emptyState, field, formatMoney, formatWon, icon, newId, openSheet, select, toast } from '../ui.js';
 import { NO_METHOD, byCategory, byMethod, dailyTotals, filterExpenses, groupByDate, parseAmount, percentLabel, summarize, sumWon, toCsv, wonToCurrency } from '../logic/money.js';
-import { EXPENSE_ICON, keepFocus, openExpenseForm } from './expense-form.js';
+import { EXPENSE_ICON, keepFocus, openExpenseForm, removeWithUndo } from './expense-form.js';
 
 function dateText(date, today) {
   const [year, month, day] = date.split('-').map(Number);
@@ -30,14 +30,47 @@ function openConverter(ctx) {
 }
 
 function downloadCsv(ctx) {
-  const { expenses, plans } = ctx.store.get();
-  const url = URL.createObjectURL(new Blob([toCsv(expenses, plans)], { type: 'text/csv;charset=utf-8' }));
+  const { expenses, plans, extras } = ctx.store.get();
+  const url = URL.createObjectURL(new Blob([toCsv(expenses, [...plans, ...extras])], { type: 'text/csv;charset=utf-8' }));
   const link = el('a', { href: url, download: `이집트-가계부-${ctx.today()}.csv` });
   document.body.append(link);
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
   toast(`지출 ${expenses.length}건을 파일로 만들었어요.`);
+}
+
+// 일정 없이 따로 적는 예정 지출(기념품, 팁 등)
+function openExtraForm(ctx, item = null) {
+  const restoreFocus = keepFocus();
+  const amount = el('input', { type: 'text', inputMode: 'decimal', autocomplete: 'off', placeholder: '0', maxLength: 20, value: item?.amount ?? '' });
+  const currency = select(CURRENCIES);
+  currency.value = item?.currency || 'EGP';
+  const category = chips(EXPENSE_CATEGORIES.map((value) => ({ value, label: value, iconName: EXPENSE_ICON[value] })), { value: item?.category || '기념품', label: '분류' });
+  const method = chips([{ value: '', label: '미정' }, ...PAY_METHODS], { value: item?.method || '', label: '낼 수단' });
+  const title = el('input', { type: 'text', autocomplete: 'off', maxLength: LIMITS.title, value: item && item.title !== item.category ? item.title : '', placeholder: '안 적으면 분류 이름' });
+  const error = el('p', { className: 'form-error', attrs: { role: 'alert' } });
+  const form = el('form', { id: 'extra-form', className: 'money-form', noValidate: true, onsubmit: (event) => {
+    event.preventDefault();
+    const value = parseAmount(amount.value);
+    const result = ctx.store.put('extras', { id: item?.id || newId(), createdAt: item?.createdAt ?? Date.now(), category: category.value, title: title.value, currency: currency.value, amount: value ?? NaN, method: method.value || null });
+    if (result.ok) { sheet.close(); toast(item ? '예정을 고쳤어요.' : '예정에 넣었어요.'); return; }
+    error.textContent = value === null ? '금액을 입력해 주세요.' : Object.values(result.errors)[0];
+    amount.setAttribute('aria-invalid', String(Boolean(result.errors.amount)));
+    if (result.errors.amount) amount.focus();
+  } },
+    el('div', { className: 'money-form-row' }, el('span', { className: 'field-label', textContent: '분류' }), category),
+    el('div', { className: 'fields' }, field('예상 금액', amount), field('통화', currency), field('내용', title, { hint: '선택', wide: true })),
+    el('div', { className: 'money-form-row' }, el('span', { className: 'field-label', textContent: '낼 수단' }), method), error);
+  const sheet = openSheet({ title: item ? '예정 고치기' : '예정 추가', body: form, onclose: restoreFocus, footer: [
+    item && button('삭제', { kind: 'danger', onclick: () => { sheet.close(); removeWithUndo(ctx, 'extras', item, '예정을 지웠어요.'); } }),
+    button('저장', { type: 'submit', attrs: { form: form.id } }),
+  ].filter(Boolean) });
+  if (!item) amount.focus();
+}
+async function openPlanned(ctx, plan) {
+  if (!plan.date) { openExtraForm(ctx, plan); return; }
+  try { (await import('./plan-form.js')).openPlanForm(ctx, { item: plan, focus: 'amount' }); } catch { toast('일정을 열지 못했어요. 잠시 뒤 다시 눌러 주세요.'); }
 }
 
 const stat = (label, value, hint) => el('div', { className: 'money-stat' }, el('dt', { textContent: label }), el('dd', { className: 'num' }, value, hint && el('small', { textContent: hint })));
@@ -95,7 +128,7 @@ export function mount(root, ctx, params = {}) {
 
   function drawList() {
     const today = ctx.today();
-    const planTitles = new Map(state.plans.map(({ id, title }) => [id, title]));
+    const planTitles = new Map([...state.plans, ...state.extras].map(({ id, title }) => [id, title]));
     dayBar.hidden = !day;
     if (day) dayText.textContent = `${dateText(day, today)} 내역`;
     const shown = filterExpenses(state.expenses, { date: day, category: category.value, method: method.value });
@@ -130,21 +163,26 @@ export function mount(root, ctx, params = {}) {
   }
 
   function plannedPanel({ planned, afterPlanned }) {
-    if (!planned.items.length && !planned.unknown) return [emptyState('calendar', '예정된 비용이 없어요', '일정에 예상 금액을 적으면 여기에 모아 드려요.', button('일정 보기', { kind: 'ghost', onclick: () => ctx.nav('plan') }))];
+    const addExtra = button('예정 추가', { kind: 'ghost', iconName: 'plus', dataset: { key: 'add-extra' }, onclick: () => openExtraForm(ctx) });
+    const spentExtras = state.extras.filter(({ id }) => !planned.items.some(({ plan }) => plan.id === id)); // 다 써도 고치거나 지울 수 있게 남겨 둡니다.
+    if (!planned.items.length && !planned.unknown && !spentExtras.length) return [emptyState('calendar', '예정된 비용이 없어요', '일정에 적은 예상 금액이 여기에 모여요. 기념품이나 팁은 따로 추가하세요.', addExtra)];
     const today = ctx.today();
     return [
-      block('앞으로 나갈 돈', '아직 내지 않은 일정 비용과 잔금이에요. 쓴 돈에는 넣지 않았어요.', el('p', { className: 'money-total num', textContent: formatWon(planned.won) }),
+      block('앞으로 나갈 돈', '아직 내지 않은 일정 비용과 따로 적은 예정이에요. 쓴 돈에는 넣지 않았어요.', el('p', { className: 'money-total num', textContent: formatWon(planned.won) }),
         afterPlanned !== null && el('p', { className: `money-after num${afterPlanned < 0 ? ' money-minus' : ''}` }, '예산에서 예정까지 빼면 ', el('strong', { textContent: afterPlanned < 0 ? `${formatWon(-afterPlanned)} 초과` : `${formatWon(afterPlanned)} 남아요` })),
         planned.unknown > 0 && el('p', { className: 'muted', textContent: `금액 미정인 일정 ${planned.unknown}개는 빠져 있어요.` })),
-      planned.methods.some(({ method }) => method !== NO_METHOD) && block('낼 수단별로 준비할 돈', '현금은 통화별로 챙기세요. 일정의 «낼 수단»에서 고른 대로 모았어요.',
+      planned.methods.some(({ method }) => method !== NO_METHOD) && block('낼 수단별로 준비할 돈', '현금은 통화별로 챙기세요. «낼 수단»에서 고른 대로 모았어요.',
         el('ul', { className: 'money-prepare' }, planned.methods.map(({ method, won, sums }) => el('li', {},
           el('strong', { textContent: method === NO_METHOD ? '정하지 않음' : method }),
           el('span', { className: 'num', textContent: `${sums.map(({ amount, currency }) => formatMoney(amount, currency)).join(' + ')}${sums.some(({ currency }) => currency !== 'KRW') ? ` · 약 ${formatWon(won)}` : ''}` }))))),
-      planned.items.length > 0 && el('ul', { className: 'card money-planned' }, planned.items.map(({ plan, won, estimateWon, paidWon, paidAmount, amount, currency }) => el('li', {},
-        el('span', { className: 'money-row-text' }, el('strong', { textContent: plan.title }), el('small', { className: 'num', textContent: `${dateText(plan.date, today)}${plan.method ? ` · ${plan.method}` : ''}${plan.date < today ? ' · 지난 일정' : ''}` }),
+      el('div', { className: 'money-planned-head' }, el('p', { className: 'muted', textContent: '누르면 고칠 수 있어요. 일정은 비용을 비우면 빠져요.' }), addExtra),
+      (planned.items.length > 0 || spentExtras.length > 0) && el('ul', { className: 'card money-planned' }, planned.items.map(({ plan, won, estimateWon, paidWon, paidAmount, amount, currency }) => el('li', {},
+        el('button', { type: 'button', className: 'money-row-text', dataset: { key: `edit-${plan.id}` }, onclick: () => openPlanned(ctx, plan) }, el('strong', { textContent: plan.title }), el('small', { className: 'num', textContent: `${plan.date ? dateText(plan.date, today) : plan.category}${plan.method ? ` · ${plan.method}` : ''}${plan.date < today ? ' · 지난 일정' : ''}` }),
           paidWon > 0 && el('small', { className: 'num', textContent: paidAmount === null ? `예상 ${formatWon(estimateWon)} · 낸 돈 ${formatWon(paidWon)}` : `예상 ${formatMoney(plan.amount, currency)} · 낸 돈 ${formatMoney(paidAmount, currency)}` }),
           el('small', { className: `num${paidWon > 0 ? ' money-balance' : ''}`, textContent: `${paidWon > 0 ? '잔금 ' : ''}${currency === 'KRW' ? formatWon(won) : `${formatMoney(amount, currency)} · 약 ${formatWon(won)}`}` })),
-        button('지출로 적기', { kind: 'ghost', className: 'btn btn-ghost btn-small', dataset: { key: `plan-${plan.id}` }, attrs: { 'aria-label': `${plan.title} 지출로 적기` }, onclick: () => openExpenseForm(ctx, { defaults: { planId: plan.id } }) })))),
+        button('지출로 적기', { kind: 'ghost', className: 'btn btn-ghost btn-small', dataset: { key: `plan-${plan.id}` }, attrs: { 'aria-label': `${plan.title} 지출로 적기` }, onclick: () => openExpenseForm(ctx, { defaults: { planId: plan.id } }) }))),
+        spentExtras.map((extra) => el('li', {}, el('button', { type: 'button', className: 'money-row-text', dataset: { key: `edit-${extra.id}` }, onclick: () => openPlanned(ctx, extra) },
+          el('strong', { textContent: extra.title }), el('small', { className: 'num', textContent: `예상 ${formatMoney(extra.amount, extra.currency)} · 다 썼어요` }))))),
     ].filter(Boolean);
   }
 
@@ -164,7 +202,7 @@ export function mount(root, ctx, params = {}) {
   let drawnOn = ctx.today();
   return {
     update(next) {
-      const changed = ['trip', 'plans', 'expenses'].some((key) => next[key] !== state[key]) || drawnOn !== ctx.today();
+      const changed = ['trip', 'plans', 'expenses', 'extras'].some((key) => next[key] !== state[key]) || drawnOn !== ctx.today();
       state = next;
       drawnOn = ctx.today();
       if (changed) draw();

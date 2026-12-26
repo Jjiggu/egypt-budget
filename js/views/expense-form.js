@@ -2,7 +2,7 @@ import { CURRENCIES, EXPENSE_CATEGORIES, PAY_METHODS, dayLabel } from '../model.
 import { button, chips, confirmSheet, el, field, formatMoney, formatWon, newId, openSheet, select, toast } from '../ui.js';
 import { parseAmount, planDefaults, priceExpense } from '../logic/money.js';
 
-export const EXPENSE_ICON = { 식비: 'food', 교통: 'car', 숙소: 'bed', 입장료: 'ticket', 쇼핑: 'wallet', 기타: 'dot' };
+export const EXPENSE_ICON = { 식비: 'food', 교통: 'car', 숙소: 'bed', 입장료: 'ticket', 쇼핑: 'wallet', 기념품: 'gift', 팁: 'coin', 기타: 'dot' };
 const SYMBOL = { EGP: 'E£', KRW: '₩', USD: '$' };
 const CURRENCY_LABEL = { EGP: 'E£ 파운드', KRW: '₩ 원', USD: '$ 달러' };
 const LAST_KEY = 'trip-expense-last';
@@ -30,9 +30,9 @@ export function keepFocus() {
 
 // draft 는 확인 없이 닫힌 내용을 다시 열 때만 씁니다.
 export function openExpenseForm(ctx, { item = null, defaults = {}, draft = null } = {}) {
-  const { trip, plans, expenses } = ctx.store.get();
+  const { trip, plans, expenses, extras } = ctx.store.get();
   const last = readLast();
-  const linked = plans.find(({ id }) => id === defaults.planId);
+  const linked = [...plans, ...extras].find(({ id }) => id === defaults.planId);
   const given = Object.fromEntries(Object.entries(defaults).filter(([, value]) => value !== null && value !== undefined && value !== ''));
   const start = draft || item || { ...last, category: '식비', date: ctx.today(), note: '', planId: null, amount: null, ...(linked && planDefaults(linked, expenses, trip.rates, ctx.today())), ...given };
   const restoreFocus = keepFocus();
@@ -55,8 +55,8 @@ export function openExpenseForm(ctx, { item = null, defaults = {}, draft = null 
   const date = el('input', { type: 'date', value: start.date, required: true });
   const note = el('input', { type: 'text', value: start.note, maxLength: 80, autocomplete: 'off', placeholder: '예: 점심, 택시' });
   const sorted = [...plans].sort((a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || ''));
-  const options = [{ value: '', label: '연결 안 함' }, ...sorted.map((plan) => ({ value: plan.id, label: `${dayLabel(plan.date, plan.date).short} ${plan.title}` }))];
-  if (start.planId && !plans.some(({ id }) => id === start.planId)) options.push({ value: start.planId, label: '지워진 일정' });
+  const options = [{ value: '', label: '연결 안 함' }, ...sorted.map((plan) => ({ value: plan.id, label: `${dayLabel(plan.date, plan.date).short} ${plan.title}` })), ...extras.map(({ id, title }) => ({ value: id, label: `예정 · ${title}` }))];
+  if (start.planId && !options.some(({ value }) => value === start.planId)) options.push({ value: start.planId, label: '지워진 일정·예정' });
   const planId = select(options);
   planId.value = start.planId || '';
   const error = el('p', { className: 'form-error', attrs: { role: 'alert' } });
@@ -109,7 +109,7 @@ export function openExpenseForm(ctx, { item = null, defaults = {}, draft = null 
     el('div', { className: 'money-form-row' }, el('span', { className: 'field-label', textContent: '분류' }), category),
     el('div', { className: 'money-form-row' }, el('span', { className: 'field-label', textContent: '결제 수단' }), method),
     rateField, rateSwitch,
-    el('div', { className: 'fields' }, field('날짜', date), field('메모', note), field('연결할 일정', planId, { hint: '선택', wide: true })),
+    el('div', { className: 'fields' }, field('날짜', date), field('메모', note), field('연결할 일정·예정', planId, { hint: '선택', wide: true })),
     error);
   const submit = button('저장', { type: 'submit', attrs: { form: form.id } });
   const side = item

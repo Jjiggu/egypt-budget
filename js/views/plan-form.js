@@ -12,8 +12,8 @@ function defaultDate(ctx) {
   return startDate && !(startDate <= today && today <= (endDate || startDate)) ? startDate : today;
 }
 
-// onsaved(item) 는 저장 뒤에 불립니다. locate 를 켜면 지도에서 위치를 넣는 곳부터 보여 줍니다. restored 는 확인 없이 닫힌 내용을 다시 열 때만 씁니다.
-export function openPlanForm(ctx, { item, defaults = {}, onsaved, locate = false, restored = false } = {}) {
+// onsaved(item) 는 저장 뒤에 불립니다. focus 는 열자마자 커서를 둘 칸입니다. locate 를 켜면 지도에서 위치를 넣는 곳부터 보여 줍니다. restored 는 확인 없이 닫힌 내용을 다시 열 때만 씁니다.
+export function openPlanForm(ctx, { item, defaults = {}, onsaved, focus = '', locate = false, restored = false } = {}) {
   const first = { category: '관광', date: defaultDate(ctx), currency: 'EGP', ...item, ...defaults };
   Object.assign(first, { title: titleToEdit(first) }, isMove(first.category) && { endDate: openedArrival(first).endDate });
   let places = [], cities = [];
@@ -312,6 +312,7 @@ export function openPlanForm(ctx, { item, defaults = {}, onsaved, locate = false
     },
   });
   kind.querySelector('input:checked')?.parentElement.scrollIntoView({ inline: 'center', block: 'nearest' });
+  if (focus) controls[focus].focus();
   async function leave() {
     if (asking) return;
     asking = true;

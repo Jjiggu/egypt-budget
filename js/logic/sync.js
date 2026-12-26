@@ -1,16 +1,16 @@
 // 저장과 동기화의 판단. 순수 함수만 둡니다(localStorage·DB·현재 시각은 store.js 가 읽어 넘깁니다).
 import { DEFAULT_TRIP, NORMALIZERS, normalizeTrip } from '../model.js';
 
-export const COLLECTIONS = ['plans', 'expenses', 'saved', 'checks'];
-const NAMES = { plans: '일정', expenses: '지출', saved: '저장한 장소', checks: '준비물' };
+export const COLLECTIONS = ['plans', 'expenses', 'extras', 'saved', 'checks'];
+const NAMES = { plans: '일정', expenses: '지출', extras: '예정 지출', saved: '저장한 장소', checks: '준비물' };
 
 // 기기에 저장하는 문서.
 // dirty: 아직 서버에 올리지 않은 변경 { trip: { 칸: 번호 }, plans: { id: 번호 }, … }, deleted: 서버에서 지울 것.
 // 번호(seq)는 바뀔 때마다 커집니다. 올리는 사이 다시 바뀌었으면 번호가 달라 «아직 안 올림» 으로 남습니다.
 export const emptyDoc = () => ({
-  version: 2, seq: 0, trip: structuredClone(DEFAULT_TRIP), plans: [], expenses: [], saved: [], checks: [],
-  dirty: { trip: {}, plans: {}, expenses: {}, saved: {}, checks: {} },
-  deleted: { plans: {}, expenses: {}, saved: {}, checks: {} },
+  version: 2, seq: 0, trip: structuredClone(DEFAULT_TRIP), plans: [], expenses: [], extras: [], saved: [], checks: [],
+  dirty: { trip: {}, plans: {}, expenses: {}, extras: {}, saved: {}, checks: {} },
+  deleted: { plans: {}, expenses: {}, extras: {}, saved: {}, checks: {} },
 });
 
 const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -182,7 +182,7 @@ export function migrateLegacy(raw, { current = null, anonymous = false } = {}) {
   return { doc, lost };
 }
 
-// ── 서버 행 ↔ 앱 항목 (supabase/v2.sql 의 열 이름) ──
+// ── 서버 행 ↔ 앱 항목 (supabase/v2.sql, extras.sql 의 열 이름) ──
 const time = (ms) => new Date(Math.min(Math.max(ms, 0), 4102444800000)).toISOString();
 const number = (value) => (value === null || value === undefined ? null : Number(value));
 const created = (row) => Date.parse(row.created_at) || 0;
@@ -211,6 +211,11 @@ export const TABLES = {
       rate: number(row.exchange_rate), won: Number(row.won), method: row.method, planId: row.plan_id, createdAt: created(row),
     }),
   },
+  extras: {
+    table: 'trip_wallet_extras', conflict: 'user_id,id',
+    toRow: (item) => ({ id: item.id, category: item.category, title: item.title, currency: item.currency, amount: item.amount, pay_method: item.method, created_at: time(item.createdAt) }),
+    fromRow: (row) => ({ id: row.id, category: row.category, title: row.title, currency: row.currency, amount: Number(row.amount), method: row.pay_method, createdAt: created(row) }),
+  },
   saved: {
     table: 'trip_wallet_saved', conflict: 'user_id,id',
     toRow: (item) => ({ id: item.id, place_id: item.placeId, created_at: time(item.createdAt) }),
@@ -235,7 +240,7 @@ export function tripFromRow(row) {
 }
 
 // ── 백업 파일 ──
-export const makeBackup = (state) => ({ app: 'egypt-trip', version: 2, trip: state.trip, plans: state.plans, expenses: state.expenses, saved: state.saved, checks: state.checks });
+export const makeBackup = (state) => ({ app: 'egypt-trip', version: 2, trip: state.trip, plans: state.plans, expenses: state.expenses, extras: state.extras, saved: state.saved, checks: state.checks });
 
 // 파일 글자 → { data, counts, skipped, summary } 또는 { error }. trip 은 일부 칸만 있어도 되고, 없는 칸은 지금 값을 둡니다.
 export function readBackup(text, currentTrip) {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeExpense } from '../js/model.js';
+import { normalizeExpense, normalizeExtra } from '../js/model.js';
 import { byCategory, byMethod, byPayMethod, dailyTotals, filterExpenses, groupByDate, parseAmount, percentLabel, planBalance, planDefaults, plannedCosts, priceExpense, summarize, toCsv, wonToCurrency } from '../js/logic/money.js';
 import { tripPhase } from '../js/logic/home.js';
 
@@ -164,4 +164,18 @@ test('예정: 낼 수단별로 통화마다 더하고, 지출로 적을 때 그 
   assert.deepEqual(byPayMethod(items.filter(({ plan }) => plan.method === '카드')).map(({ method }) => method), ['카드']);
   assert.equal(planDefaults(stays[1], [], rates, '2030-01-05').method, '현금');
   assert.equal('method' in planDefaults(stays[4], [], rates, '2030-01-05'), false);
+});
+
+test('따로 적은 예정: 날짜 없이 합계에 들어가고, 이어진 지출만큼 줄고, 다 쓰면 빠진다', () => {
+  const extra = (id, input) => normalizeExtra({ id, createdAt: 1, currency: 'EGP', ...input }).item;
+  const tip = extra('tip', { category: '팁', amount: 1000, method: '현금' });
+  const gift = extra('gift', { category: '기념품', title: '향신료', amount: 500 });
+  assert.equal(tip.title, '팁');
+  assert.ok(normalizeExtra({ id: 'x', category: '팁', amount: 0 }).errors.amount);
+  const paid = (amount) => [spend('1', '2030-01-05', '팁', Math.round(amount * 24.8), { currency: 'EGP', amount, rate: 24.8, planId: 'tip' })];
+  const run = (expenses, today = '2030-01-05') => summarize({ trip, plans: [plan('b', '2030-01-07', 100)], expenses, extras: [tip, gift] }, today).planned;
+  assert.deepEqual([run([]).items.map((item) => item.plan.id), run([]).won, run([]).unknown], [['b', 'tip', 'gift'], 39680, 0]);
+  assert.equal(run(paid(300), '2030-02-01').items.find((item) => item.plan.id === 'tip').amount, 700);
+  assert.equal(run(paid(1000)).items.some((item) => item.plan.id === 'tip'), false);
+  assert.deepEqual(planDefaults(tip, paid(300), rates, '2030-01-05'), { planId: 'tip', amount: 700, currency: 'EGP', category: '팁', note: '팁', method: '현금' });
 });
