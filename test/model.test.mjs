@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dayLabel, normalizeCheck, normalizeExpense, normalizePlan, normalizeTrip, toWon, tripDates } from '../js/model.js';
+import { CHECK_GROUPS, dayLabel, normalizeCheck, normalizeExpense, normalizePlan, normalizeTrip, toWon, tripDates } from '../js/model.js';
 
 const planErrors = (extra) => Object.keys(normalizePlan({ id: 'x', date: '2030-01-04', category: '관광', title: '예시', ...extra }).errors);
 const expense = (extra) => normalizeExpense({ id: 'x', date: '2030-01-04', category: '식비', currency: 'EGP', amount: 100, rate: 24.8, ...extra });
@@ -34,6 +34,11 @@ test('여행 설정과 체크 항목 검증', () => {
   assert.deepEqual(Object.keys(normalizeTrip({ startDate: '2030-01-05', endDate: '2030-01-04' }).errors), ['endDate']);
   assert.deepEqual(normalizeTrip({}).item.rates, { EGP: 24.8, USD: 1338 });
   assert.deepEqual(Object.keys(normalizeCheck({ id: 'x', title: ' ' }).errors), ['title']);
+});
+test('준비물 묶음: 옛 이름 짐은 생활용품, 모르는 이름은 기타', () => {
+  const group = (value) => normalizeCheck({ id: 'x', title: '예시', group: value }).item.group;
+  assert.deepEqual(CHECK_GROUPS.map(group), CHECK_GROUPS);
+  assert.deepEqual(['짐', '없는 묶음', undefined].map(group), ['생활용품', '기타', '기타']);
 });
 test('원화 환산과 여행 날짜', () => {
   assert.deepEqual([toWon(200, 'EGP', { EGP: 24.8 }), toWon(null, 'EGP', {}), toWon(5, 'KRW', {})], [4960, null, 5]);

@@ -137,13 +137,17 @@ test('예전 앱이 다시 열렸다면 안 올린 변경만 얹고 새 앱의 �
   assert.deepEqual(ids(migrateLegacy(oldState(), { current: again }).doc.expenses), ['mine']);
 });
 
+test('기기에 남은 옛 묶음 짐은 읽을 때 생활용품이 된다', () => {
+  const item = { id: 'c', group: '짐', title: '보조 배터리', done: false, createdAt: 1 };
+  assert.deepEqual(parseDoc(JSON.stringify({ ...emptyDoc(), checks: [item] })).checks, [{ ...item, group: '생활용품' }]);
+});
 test('서버 행으로 바꿨다가 되돌려도 같다', () => {
   const items = {
     plans: plan('a', { endDate: '2030-01-05', time: '21:00', endTime: '07:30', category: '항공', place: '공항', city: '룩소르', lat: 25.7, lng: 32.6, placeId: 'karnak', currency: 'USD', amount: 90.5, method: '카드', from: '카이로', to: '룩소르', vehicle: 'EX1', note: '메모', link: 'https://example.com', status: '예약됨' }),
     expenses: expense('e', { currency: 'USD', amount: 33, rate: 1338, method: '현금', planId: 'a' }),
     extras: { id: 'x', category: '팁', title: '가이드 팁', currency: 'USD', amount: 20.5, method: '현금', createdAt: 1 },
     saved: { id: 's', placeId: 'karnak', createdAt: 1 },
-    checks: { id: 'c', group: '짐', title: '보조 배터리', done: true, createdAt: 1 },
+    checks: { id: 'c', group: '전자기기', title: '보조 배터리', done: true, createdAt: 1 },
   };
   for (const [name, item] of Object.entries(items)) assert.deepEqual(readRows(name, [TABLES[name].toRow(item)]), [item]);
 });
