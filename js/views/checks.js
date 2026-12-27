@@ -67,10 +67,7 @@ function openCheckForm(ctx, item) {
 export function mount(root, ctx) {
   let checks = ctx.store.get().checks;
   const status = el('p', { className: 'checks-status', attrs: { role: 'status' } });
-  const openList = el('div');
-  const doneTitle = el('summary');
-  const doneList = el('ul', { className: 'card checks-list' });
-  const done = el('details', { className: 'checks-done' }, doneTitle, doneList);
+  const list = el('div');
   const title = el('input', { type: 'text', className: 'input', placeholder: '챙길 것 적기', maxLength: LIMITS.checkTitle, autocomplete: 'off', attrs: { 'aria-label': '새 준비물', enterkeyhint: 'done' } });
   const group = select(CHECK_GROUPS, { className: 'input', value: '생활용품', attrs: { 'aria-label': '묶음' } });
   group.value = '생활용품';
@@ -83,8 +80,7 @@ export function mount(root, ctx) {
 
   function toggle(item) {
     const result = ctx.store.put('checks', { ...item, done: !item.done });
-    if (!result.ok) { toast(Object.values(result.errors)[0]); draw(); return; }
-    if (result.item.done) toast(`«${item.title}» 끝냈어요.`, { action: '되돌리기', onaction: () => ctx.store.put('checks', { ...item, done: false }) });
+    if (!result.ok) { toast(Object.values(result.errors)[0]); draw(); }
   }
   const row = (item) => el('li', {}, el('label', { className: 'checks-label' }, el('input', { type: 'checkbox', checked: item.done, dataset: { key: `check-${item.id}` }, onchange: () => toggle(item) }), el('span', { textContent: item.title })),
     iconButton('edit', `${item.title} 고치기`, { dataset: { key: `edit-${item.id}` }, onclick: () => openCheckForm(ctx, item) }));
@@ -92,29 +88,22 @@ export function mount(root, ctx) {
   function draw() {
     const active = document.activeElement;
     const focusKey = root.contains(active) ? active.dataset.key : null;
-    const boxes = () => [...openList.querySelectorAll('input[type=checkbox]')];
-    const index = boxes().indexOf(active);
     const sorted = [...checks].sort((a, b) => a.createdAt - b.createdAt);
-    const open = sorted.filter((item) => !item.done);
-    const finished = sorted.filter((item) => item.done);
+    const left = checks.filter((item) => !item.done).length;
     status.hidden = !checks.length;
-    status.textContent = open.length ? `${open.length}개 남았어요` : '모두 챙겼어요';
-    openList.replaceChildren(...(checks.length
-      ? CHECK_GROUPS.map((name) => [name, open.filter((item) => item.group === name)]).filter(([, items]) => items.length)
-        .map(([name, items]) => el('section', { className: 'section' }, el('div', { className: 'section-head' }, el('h2', { textContent: name }), el('span', { className: 'muted num', textContent: `${items.length}개` })), el('ul', { className: 'card checks-list' }, items.map(row))))
+    status.textContent = left ? `${left}개 남았어요` : '모두 챙겼어요';
+    list.replaceChildren(...(checks.length
+      ? CHECK_GROUPS.map((name) => [name, sorted.filter((item) => item.group === name)]).filter(([, items]) => items.length)
+        .map(([name, items]) => el('section', { className: 'section' }, el('div', { className: 'section-head' }, el('h2', { textContent: name }), el('span', { className: 'muted num', textContent: `${items.filter((item) => item.done).length}/${items.length}`, attrs: { 'aria-label': `${items.length}개 중 ${items.filter((item) => item.done).length}개 챙김` } })), el('ul', { className: 'card checks-list' }, items.map(row))))
       : [emptyState('check', '무엇부터 챙길지 모르겠다면', '이집트 여행에 자주 챙기는 것을 모아 뒀어요. 필요한 것만 골라 담아 보세요.', button('추천에서 고르기', { dataset: { key: 'suggest-empty' }, onclick: () => openSuggestions(ctx) }))]));
-    done.hidden = !finished.length;
-    doneTitle.textContent = `끝낸 항목 ${finished.length}개`;
-    doneList.replaceChildren(...finished.map(row));
     suggest.hidden = !checks.length;
-    // 체크해서 줄이 사라지면 바로 다음 줄로 포커스를 옮깁니다.
-    if (focusKey) (index >= 0 && !boxes().some((box) => box.dataset.key === focusKey) ? boxes()[Math.min(index, boxes().length - 1)] || title : root.querySelector(`[data-key="${CSS.escape(focusKey)}"]`))?.focus({ preventScroll: true });
+    if (focusKey) root.querySelector(`[data-key="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
   }
 
   const suggest = el('button', { type: 'button', className: 'text-btn', textContent: '추천 보기', dataset: { key: 'suggest' }, onclick: () => openSuggestions(ctx) });
   root.replaceChildren(el('div', { className: 'page checks-page' },
     el('header', { className: 'page-head' }, iconButton('back', '더보기로 돌아가기', { onclick: () => ctx.nav('more') }), el('h1', { textContent: '준비물' }), suggest),
-    status, add, openList, done));
+    status, add, list));
   draw();
   return { update(state) { if (state.checks !== checks) { checks = state.checks; draw(); } } };
 }
