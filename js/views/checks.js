@@ -6,7 +6,11 @@ import { keepFocus, removeWithUndo } from './expense-form.js';
 const SUGGESTED = {
   필수: ['여권 유효기간 확인하기', '비자 받는 법과 비용 확인하기', '비자 비용으로 쓸 달러 현금', '여행자 보험 가입하기', '여권 사본과 사진', '해외 결제되는 카드 두 장'],
   예약: ['항공권 예약 내역 저장하기', '숙소 바우처 저장하기', '국내 이동편 좌석 확인하기', '투어 만나는 곳 확인하기'],
-  짐: ['보조 배터리', '플러그 모양(C·F형)과 220V 확인하기', '모래·먼지 막을 마스크와 스카프', '상비약(배탈약·진통제)', '자외선 차단제와 선글라스', '밤에 입을 겉옷', '편한 운동화', '물티슈와 휴지'],
+  전자기기: ['보조 배터리', '플러그 모양(C·F형)과 220V 확인하기'],
+  '약·건강': ['상비약(배탈약·진통제)'],
+  '세면·화장품': ['자외선 차단제'],
+  '옷·신발': ['선글라스', '밤에 입을 겉옷', '편한 운동화'],
+  생활용품: ['모래·먼지 막을 마스크와 스카프', '물티슈와 휴지'],
   현지: ['유심이나 이심 준비하기', '오프라인 지도 내려받기', '팁으로 쓸 잔돈 바꾸기', '관광지 운영 시간 확인하기'],
 };
 
@@ -68,8 +72,8 @@ export function mount(root, ctx) {
   const doneList = el('ul', { className: 'card checks-list' });
   const done = el('details', { className: 'checks-done' }, doneTitle, doneList);
   const title = el('input', { type: 'text', className: 'input', placeholder: '챙길 것 적기', maxLength: LIMITS.checkTitle, autocomplete: 'off', attrs: { 'aria-label': '새 준비물', enterkeyhint: 'done' } });
-  const group = select(CHECK_GROUPS, { className: 'input', value: '짐', attrs: { 'aria-label': '묶음' } });
-  group.value = '짐';
+  const group = select(CHECK_GROUPS, { className: 'input', value: '생활용품', attrs: { 'aria-label': '묶음' } });
+  group.value = '생활용품';
   const add = el('form', { className: 'card checks-add', noValidate: true, onsubmit: (event) => {
     event.preventDefault();
     const result = ctx.store.put('checks', { id: newId(), group: group.value, title: title.value, done: false, createdAt: Date.now() });

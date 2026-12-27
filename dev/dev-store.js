@@ -27,7 +27,7 @@ const sample = () => ({
     { id: 'x2', category: '팁', currency: 'EGP', amount: 600, method: '현금', createdAt: 2 },
   ].map((item) => NORMALIZERS.extras(item).item),
   saved: [],
-  checks: [{ id: 'c1', group: '필수', title: '여권 유효기간 확인', done: true, createdAt: 1 }, { id: 'c2', group: '짐', title: '보조 배터리', done: false, createdAt: 2 }],
+  checks: [{ id: 'c1', group: '필수', title: '여권 유효기간 확인', done: true, createdAt: 1 }, { id: 'c2', group: '전자기기', title: '보조 배터리', done: false, createdAt: 2 }],
 });
 
 export function createDevStore({ empty = false } = {}) {

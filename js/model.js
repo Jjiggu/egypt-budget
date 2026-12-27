@@ -7,7 +7,7 @@ export const PLAN_STATUSES = ['예약됨', '미예약', '확인 필요', '예약
 export const EXPENSE_CATEGORIES = ['식비', '교통', '숙소', '입장료', '쇼핑', '기념품', '팁', '기타'];
 export const CURRENCIES = ['EGP', 'KRW', 'USD'];
 export const PAY_METHODS = ['현금', '카드'];
-export const CHECK_GROUPS = ['필수', '예약', '짐', '현지', '기타'];
+export const CHECK_GROUPS = ['필수', '예약', '전자기기', '약·건강', '세면·화장품', '옷·신발', '러닝', '생활용품', '현지', '기타'];
 export const DEFAULT_TRIP = { title: '이집트 여행', startDate: null, endDate: null, budget: 0, rates: { EGP: 24.8, USD: 1338 } };
 export const LIMITS = { title: 80, place: 120, city: 40, note: 500, link: 500, amount: 1e12, planDays: 90, checkTitle: 80 };
 
@@ -153,9 +153,11 @@ export function normalizeExtra(input) {
 
 export function normalizeCheck(input) {
   const errors = {};
+  // '짐' 은 묶음을 나누기 전 이름입니다. 저장된 행과 옛 백업에 남아 있습니다.
+  const group = input.group === '짐' ? '생활용품' : input.group;
   const item = {
     id: input.id,
-    group: CHECK_GROUPS.includes(input.group) ? input.group : '기타',
+    group: CHECK_GROUPS.includes(group) ? group : '기타',
     title: text(input.title),
     done: input.done === true,
     createdAt: stamp(input.createdAt),

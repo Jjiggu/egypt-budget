@@ -30,6 +30,8 @@ export function parseDoc(raw) {
     if (Array.isArray(saved[name])) doc[name] = saved[name].filter((item) => isObject(item) && typeof item.id === 'string');
     if (isObject(saved.deleted?.[name])) doc.deleted[name] = saved.deleted[name];
   }
+  // 옛 묶음 이름('짐')이 기기에 남아 있으면 화면에서 빠지므로 읽을 때 새 이름으로 바꿉니다.
+  doc.checks = doc.checks.map((item) => ({ ...item, group: NORMALIZERS.checks(item).item.group }));
   for (const name of ['trip', ...COLLECTIONS]) if (isObject(saved.dirty?.[name])) doc.dirty[name] = saved.dirty[name];
   return doc;
 }

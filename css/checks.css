@@ -1,6 +1,6 @@
 .checks-status { margin-bottom: 12px; color: var(--ink-2); font-size: 16px; font-weight: 600; }
 .checks-add { display: flex; gap: 8px; padding: 10px; }
-.checks-add select { flex: none; width: 84px; padding: 0 8px; } .checks-add input { flex: 1; } .checks-add .btn { flex: none; padding: 0 14px; }
+.checks-add select { flex: none; width: 116px; padding: 0 8px; } .checks-add input { flex: 1; } .checks-add .btn { flex: none; padding: 0 14px; }
 .checks-list { padding: 4px 4px 4px 16px; }
 .checks-list li { display: flex; align-items: center; gap: 4px; }
 .checks-list li + li { border-top: 1px solid var(--line); }
