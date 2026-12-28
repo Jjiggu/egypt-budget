@@ -1,6 +1,6 @@
 import { addDays, dayLabel, daysBetween } from '../model.js';
-import { PLAN_ICON, STATUS_TONE, badge, button, el, emptyState, externalLink, formatWon, icon, mapsUrl, toast } from '../ui.js';
-import { cityNames, nowAndNext, readForecast, readiness, stayTonight, tripPhase, upcomingBookings, weatherDays, weatherUrl } from '../logic/home.js';
+import { PLAN_ICON, STATUS_TONE, badge, button, el, emptyState, externalLink, formatWon, icon, mapsUrl, openSheet, toast } from '../ui.js';
+import { cityNames, nowAndNext, readForecast, readiness, readinessLists, stayTonight, tripPhase, upcomingBookings, weatherDays, weatherUrl } from '../logic/home.js';
 import { itemsOn } from '../logic/plan.js';
 import { byCategory, summarize } from '../logic/money.js';
 import { row } from './more.js';
@@ -38,6 +38,7 @@ export function mount(root, ctx) {
   let state = ctx.store.get();
   let drawnFor = '';
   let weatherFor = '';
+  let todoSheet = null;
   root.append(page);
 
   function focusDate() {
@@ -100,6 +101,27 @@ export function mount(root, ctx) {
     ];
   }
 
+  // ── 떠나기 전에 할 일: 줄을 누르면 아직 안 끝난 것만 시트에 모읍니다. 0건인 줄은 그 화면으로 갑니다. ──
+  const go = (path, params) => { todoSheet?.close(); ctx.nav(path, params); };
+  const openPlanItem = (item) => go('plan', { date: item.date, item: item.id });
+  const todoLine = (iconName, title, sub, end, onclick) => el('li', {}, el('button', { type: 'button', onclick }, icon(iconName, 20), el('span', {}, el('strong', { textContent: title }), el('small', { textContent: sub })), end));
+  const todoGroup = (title, rows) => rows.length > 0 && el('section', {}, el('h3', { textContent: `${title} ${rows.length}` }), el('ul', {}, rows));
+  const openTodo = (title, content, footer) => { todoSheet = openSheet({ title, body: el('div', { className: 'plan-issues' }, content), footer, onclose: () => { todoSheet = null; } }); };
+  const lists = () => readinessLists(state.trip, state.plans, state.checks);
+  const statusBadge = (item) => badge(item.status, STATUS_TONE[item.status]);
+
+  const bookingSheet = () => openTodo('예약하기', el('ul', {}, lists().booking.map((item) => todoLine(PLAN_ICON[item.category], item.title, `${short(item.date)}${item.time ? ` ${item.time}` : ''}`, statusBadge(item), () => openPlanItem(item)))));
+  function lodgingSheet() {
+    const { nights, stays } = lists();
+    openTodo('묵을 곳', [
+      todoGroup('숙소 없는 밤', nights.map(({ from, nights: count }) => todoLine('bed', count > 1 ? `${short(from)}부터 ${count}박` : `${short(from)} 밤`, '눌러서 그날 일정을 봐요', icon('next', 18), () => go('plan', { date: from })))),
+      todoGroup('예약 전 숙소', stays.map(({ item, nights: count }) => todoLine('bed', item.title, `${short(item.date)} 체크인 · ${count}박`, statusBadge(item), () => openPlanItem(item)))),
+    ].filter(Boolean));
+  }
+  // 체크는 준비물 화면에서 직접 합니다. 여기서는 남은 것만 보여 줍니다.
+  const checksSheet = () => openTodo('준비물', lists().checks.map(({ group, items }) => todoGroup(group, items.map((item) => el('li', { className: 'home-todo-check', textContent: item.title })))),
+    button('준비물에서 챙기기', { onclick: () => go('checks') }));
+
   function before() {
     if (!state.plans.length) return [el('div', { className: 'card home-start' }, emptyState('calendar', '항공편부터 넣어 볼까요?', '항공과 숙소를 넣으면 날짜별 동선과 빈 밤이 보여요.', button('첫 일정 추가', { dataset: { key: 'first' }, onclick: addPlan })))];
     const { booking, nights, unbooked, checks, noChecks } = readiness(state.trip, state.plans, state.checks);
@@ -109,9 +131,9 @@ export function mount(root, ctx) {
       return node;
     };
     return [section(booking || nights || unbooked || checks || noChecks ? '떠나기 전에 할 일' : '떠날 준비를 마쳤어요', null, el('ul', { className: 'card app-rows' },
-      todo('ticket', '예약하기', booking ? '아직 예약하지 않았거나 확인할 일정' : '챙길 예약이 없어요', booking, '건', () => ctx.nav('plan')),
-      todo('bed', '묵을 곳', [nights && `숙소가 없는 밤 ${nights}박`, unbooked && `${unbooked}박은 아직 예약 전이에요`].filter(Boolean).join(', ') || '모든 밤에 묵을 곳이 있어요', nights + unbooked, '박', () => ctx.nav('plan')),
-      noChecks ? row('check', '준비물', '추천 목록에서 골라 담아요', () => ctx.nav('checks')) : todo('check', '준비물', checks ? '아직 챙기지 않은 것' : '모두 챙겼어요', checks, '개', () => ctx.nav('checks'))))];
+      todo('ticket', '예약하기', booking ? '아직 예약하지 않았거나 확인할 일정' : '챙길 예약이 없어요', booking, '건', () => (booking ? bookingSheet() : ctx.nav('plan'))),
+      todo('bed', '묵을 곳', [nights && `숙소가 없는 밤 ${nights}박`, unbooked && `${unbooked}박은 아직 예약 전이에요`].filter(Boolean).join(', ') || '모든 밤에 묵을 곳이 있어요', nights + unbooked, '박', () => (nights + unbooked ? lodgingSheet() : ctx.nav('plan'))),
+      noChecks ? row('check', '준비물', '추천 목록에서 골라 담아요', () => ctx.nav('checks')) : todo('check', '준비물', checks ? '아직 챙기지 않은 것' : '모두 챙겼어요', checks, '개', () => (checks ? checksSheet() : ctx.nav('checks')))))];
   }
 
   function after(dates) {
@@ -194,5 +216,5 @@ export function mount(root, ctx) {
 
   draw();
   const timer = setInterval(() => { if (drawnFor !== signature(ctx.today())) draw(); }, 30000);
-  return { update(next) { state = next; draw(); }, destroy() { clearInterval(timer); weatherFor = ''; } };
+  return { update(next) { state = next; draw(); }, destroy() { clearInterval(timer); weatherFor = ''; todoSheet?.close(); } };
 }
