@@ -24,6 +24,7 @@
 .home-route-title { flex: 1; min-width: 0; font-weight: 600; } .home-route-now :is(svg, .home-route-time, .home-route-title) { color: var(--nile); }
 .home-alert { display: flex; align-items: center; gap: 8px; margin-top: 10px; color: var(--warn); font-size: 14px; font-weight: 600; } .home-alert svg { flex: none; }
 .home-start { margin-top: 28px; padding: 0; }
+.home-todo-check { display: flex; align-items: center; min-height: 48px; padding: 8px 0; font-size: 16px; } /* 떠나기 전 할 일 시트의 준비물. 시트 틀은 일정의 .plan-issues 를 같이 씁니다 */
 
 .home-bookings { display: flex; gap: 10px; margin: 0 calc(var(--gap) * -1); padding: 2px var(--gap) 12px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding: var(--gap); }
 .home-bookings::-webkit-scrollbar { display: none; } .home-bookings li { flex: none; width: min(270px, 78%); scroll-snap-align: start; } .home-bookings-one li { width: 100%; }

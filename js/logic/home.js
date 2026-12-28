@@ -1,6 +1,6 @@
 // 홈 화면의 판단. 순수 함수만 둡니다. now 는 'HH:MM'.
-import { addDays, daysBetween, tripDates } from '../model.js';
-import { cityStops, isMove, needsBooking, nightsWithoutLodging } from './plan.js';
+import { CHECK_GROUPS, addDays, daysBetween, tripDates } from '../model.js';
+import { cityStops, groupNights, isMove, needsBooking, nightsWithoutLodging } from './plan.js';
 
 // 여행이 어느 때인지: none(날짜 없음) · before · during · after
 export function tripPhase(trip, plans, today) {
@@ -39,17 +39,31 @@ export function nowAndNext(plans, today, now) {
 const sleepsAt = (item, night) => item.category === '숙소' && item.date <= night && night < (item.endDate || addDays(item.date, 1));
 export const stayTonight = (plans, today) => plans.find((item) => sleepsAt(item, today)) || null;
 
-// 숙소 일정은 있지만 아직 예약 전(미예약·확인 필요)인 밤의 수
+// 숙소 일정은 있지만 아직 예약 전(미예약·확인 필요)인 밤: [{ night, stays }]
 function unbookedNights(trip, plans) {
   const open = new Set(needsBooking(plans));
-  return tripDates(trip, plans).slice(0, -1).filter((night) => {
-    const stays = plans.filter((item) => sleepsAt(item, night));
-    return stays.length > 0 && stays.every((item) => open.has(item));
-  }).length;
+  return tripDates(trip, plans).slice(0, -1).map((night) => ({ night, stays: plans.filter((item) => sleepsAt(item, night)) }))
+    .filter(({ stays }) => stays.length > 0 && stays.every((item) => open.has(item)));
 }
 
 export function readiness(trip, plans, checks) {
-  return { booking: needsBooking(plans).length, nights: nightsWithoutLodging(trip, plans).length, unbooked: unbookedNights(trip, plans), checks: checks.filter(({ done }) => !done).length, noChecks: !checks.length };
+  return { booking: needsBooking(plans).length, nights: nightsWithoutLodging(trip, plans).length, unbooked: unbookedNights(trip, plans).length, checks: checks.filter(({ done }) => !done).length, noChecks: !checks.length };
+}
+
+// «떠나기 전에 할 일» 줄을 누르면 보여 줄 아직 안 끝난 것들. readiness 와 같은 기준입니다.
+// booking: 예약 전·확인 필요 일정(날짜·시각 순) · nights: 숙소 없는 밤(이어진 밤은 한 묶음)
+// stays: 예약 전 숙소와 그 숙소로만 보내는 밤 수 · checks: 안 챙긴 준비물을 묶음 순서대로(묶음 안은 넣은 순서)
+export function readinessLists(trip, plans, checks) {
+  const counts = new Map();
+  for (const { stays } of unbookedNights(trip, plans)) for (const item of stays) counts.set(item, (counts.get(item) || 0) + 1);
+  const booking = needsBooking(plans);
+  const left = checks.filter(({ done }) => !done).sort((a, b) => a.createdAt - b.createdAt);
+  return {
+    booking,
+    nights: groupNights(nightsWithoutLodging(trip, plans)),
+    stays: booking.filter((item) => counts.has(item)).map((item) => ({ item, nights: counts.get(item) })),
+    checks: CHECK_GROUPS.map((group) => ({ group, items: left.filter((item) => item.group === group) })).filter(({ items }) => items.length),
+  };
 }
 
 // 앞으로 있을 항공·숙소. 오늘 도착하거나 체크아웃하는 것까지 보여 줍니다.

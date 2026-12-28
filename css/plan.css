@@ -112,7 +112,7 @@
 .plan-linked li button { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 44px; font-size: 15px; text-align: left; } .plan-linked li button span:last-child { flex: none; }
 .plan-detail > .btn-danger { justify-self: start; }
 
-/* 확인할 일 */
+/* 확인할 일. 홈의 «떠나기 전에 할 일» 시트도 같은 틀을 씁니다. */
 .plan-issues { display: grid; gap: 22px; }
 .plan-issues h3 { font-size: 15px; font-weight: 700; color: var(--ink-2); }
 .plan-issues li + li { border-top: 1px solid var(--line); }

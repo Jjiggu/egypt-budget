@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_TRIP, normalizePlan } from '../js/model.js';
-import { cityNames, nowAndNext, readForecast, readiness, skyLabel, stayTonight, tripPatch, tripPhase, upcomingBookings, weatherDays, weatherUrl } from '../js/logic/home.js';
+import { cityNames, nowAndNext, readForecast, readiness, readinessLists, skyLabel, stayTonight, tripPatch, tripPhase, upcomingBookings, weatherDays, weatherUrl } from '../js/logic/home.js';
 
 const plan = (id, extra) => normalizePlan({ id, date: '2030-01-05', category: '관광', title: id, ...extra }).item;
 const trip = { ...DEFAULT_TRIP, startDate: '2030-01-04', endDate: '2030-01-08' };
@@ -65,6 +65,34 @@ test('오늘 밤 숙소는 체크아웃 날 밤을 빼고 찾는다', () => {
 test('준비 상황', () => {
   const plans = [plan('a', { status: '예약됨' }), plan('b'), plan('c', { status: '확인 필요' }), plan('h', { category: '숙소', date: '2030-01-04', endDate: '2030-01-06', status: '예약됨' })];
   assert.deepEqual(readiness(trip, plans, [{ done: true }, { done: false }]), { booking: 2, nights: 2, unbooked: 0, checks: 1, noChecks: false });
+});
+test('떠나기 전에 할 일을 줄마다 모은다', () => {
+  const plans = [
+    plan('tour', { category: '투어', date: '2030-01-07', time: '10:00', status: '미예약' }),
+    plan('museum', { date: '2030-01-05', time: '16:30', status: '확인 필요' }),
+    plan('lunch', { category: '식사', date: '2030-01-05', time: '13:00', status: '예약 불필요' }),
+    plan('flight', { category: '항공', date: '2030-01-04', time: '08:00', status: '예약됨' }),
+    plan('hotel', { category: '숙소', date: '2030-01-04', endDate: '2030-01-06', status: '미예약' }),
+  ];
+  const checks = [
+    { id: 'c3', group: '전자기기', title: '보조 배터리', done: false, createdAt: 3 },
+    { id: 'c1', group: '필수', title: '여권', done: true, createdAt: 1 },
+    { id: 'c2', group: '기타', title: '우산', done: false, createdAt: 2 },
+    { id: 'c4', group: '필수', title: '비자 달러', done: false, createdAt: 4 },
+  ];
+  const lists = readinessLists(trip, plans, checks);
+  assert.deepEqual(lists.booking.map(({ id }) => id), ['hotel', 'museum', 'tour']);
+  assert.deepEqual(lists.nights, [{ from: '2030-01-06', until: '2030-01-08', nights: 2 }]);
+  assert.deepEqual(lists.stays.map(({ item, nights }) => [item.id, nights]), [['hotel', 2]]);
+  assert.deepEqual(lists.checks.map(({ group, items }) => [group, items.map(({ id }) => id)]), [['필수', ['c4']], ['전자기기', ['c3']], ['기타', ['c2']]]);
+  // 줄에 보이는 숫자와 같습니다.
+  const counts = readiness(trip, plans, checks);
+  assert.deepEqual([counts.booking, counts.nights, counts.unbooked, counts.checks], [3, 2, 2, 3]);
+  // 같은 밤에 예약된 숙소가 있으면 그 밤은 빼고 셉니다.
+  const stay = (id, date, endDate, status) => plan(id, { category: '숙소', date, endDate, status });
+  const overlap = readinessLists(trip, [stay('a', '2030-01-04', '2030-01-08', '미예약'), stay('b', '2030-01-04', '2030-01-06', '예약됨'), stay('c', '2030-01-06', '2030-01-07', '예약 불필요')], []);
+  assert.deepEqual(overlap.stays.map(({ item, nights }) => [item.id, nights]), [['a', 1]]);
+  assert.deepEqual([overlap.nights, overlap.checks], [[], []]);
 });
 test('다가오는 예약은 항공·숙소만, 지난 것은 빼고 날짜순', () => {
   const plans = [plan('b', { category: '숙소', date: '2030-01-04', endDate: '2030-01-05' }), plan('a', { category: '항공', date: '2030-01-08' }), plan('old', { category: '항공', date: '2030-01-04' }), plan('x')];
